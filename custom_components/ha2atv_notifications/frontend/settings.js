@@ -18,6 +18,10 @@ const ROWS = {
   ],
 };
 const HELP = "https://ha2atv.info/notifications/#help";
+const NETWORKS =
+  "https://github.com/nomi-digital/ha2atv-notifications/blob/main/docs/guide.md#separate-networks-and-vlans";
+/* How often to look for a new pairing while the page waits for one. */
+const LOOK_AGAIN = 5000;
 
 const STYLE = `
   :host {
@@ -236,7 +240,40 @@ const STYLE = `
   .swatches span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: #fff; }
   .swatches svg { opacity: 0; }
   .swatches input:checked + span svg { opacity: 1; }
-  input:focus-visible + span, button:focus-visible, a:focus-visible {
+  .pairing { grid-column: 1 / -1; }
+  .pairing > div, .pairing summary { padding: 16px; }
+  .pairing summary { cursor: pointer; list-style: none; }
+  .pairing summary::-webkit-details-marker { display: none; }
+  .pairing details > div { padding: 0 16px 16px; }
+  .pairing p { margin: 0; font-size: 14px; color: var(--secondary-text-color); }
+  .state { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .state span { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--secondary-text-color); }
+  .state span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warning-color, #ffa600); }
+  .state .done::before { background: var(--success-color, #43a047); }
+  .state + p { margin-top: 4px; }
+  .check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+  .check p { flex: 1 1 300px; }
+  .button {
+    display: inline-grid;
+    place-items: center;
+    min-height: 40px;
+    padding: 8px 20px;
+    border-radius: 20px;
+    background: var(--primary-color);
+    color: var(--text-primary-color, #fff);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .stuck { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--divider-color); }
+  h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; font-size: 14px; }
+  dl div { padding: 12px; border-radius: 10px; background: var(--secondary-background-color); }
+  dt { font-weight: 500; }
+  dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+  .dark dl div { background: rgb(255 255 255 / 8%); }
+  .rules a { font-size: 14px; color: var(--primary-color); }
+  input:focus-visible + span, button:focus-visible, summary:focus-visible, a:focus-visible {
     outline: 2px solid var(--primary-text-color);
     outline-offset: 2px;
   }
@@ -250,6 +287,7 @@ const STYLE = `
       z-index: 1;
       box-shadow: 0 0 0 8px var(--primary-background-color);
     }
+    dl { grid-template-columns: minmax(0, 1fr); }
     .popup { border-radius: 14px; }
     .door { padding: 5px 12px; font-size: 12px; }
     .preview .top { margin-bottom: -8px; }
@@ -292,6 +330,9 @@ class AlertsSettings extends HTMLElement {
   #sample = "one";
   #saving = Promise.resolve();
   #newest = 0;
+  #pairing;
+  #seen;
+  #timer;
   #full = element("img", { className: "full", alt: "", hidden: true });
 
   constructor() {
@@ -306,6 +347,14 @@ class AlertsSettings extends HTMLElement {
     if (first) this.#start();
   }
 
+  connectedCallback() {
+    if (this.#ready) this.#look();
+  }
+
+  disconnectedCallback() {
+    clearTimeout(this.#timer);
+  }
+
   async #start() {
     this.shadowRoot.append(element("style", { textContent: STYLE }));
     try {
@@ -313,6 +362,7 @@ class AlertsSettings extends HTMLElement {
       this.localize = await this.#hass.loadBackendTranslation("config_panel", DOMAIN);
       this.data = await this.#ask("settings");
       this.#build();
+      this.#look();
       await this.#draw();
     } catch (error) {
       console.error("HA2ATV Notifications:", error);
@@ -328,8 +378,8 @@ class AlertsSettings extends HTMLElement {
     return this.#hass.callWS({ type: `${DOMAIN}/${command}`, ...rest });
   }
 
-  #text(key) {
-    return this.localize?.(`component.${DOMAIN}.config_panel.${key}`);
+  #text(key, values) {
+    return this.localize?.(`component.${DOMAIN}.config_panel.${key}`, values);
   }
 
   #choice(setting, value) {
@@ -417,6 +467,118 @@ class AlertsSettings extends HTMLElement {
     );
     this.shadowRoot.append(page);
     this.#ready = true;
+  }
+
+  /* Shows the pairing step until Apple Home has the doorbell, and notices when it does. */
+  async #look() {
+    clearTimeout(this.#timer);
+    let found;
+    try {
+      found = await this.#ask("connection");
+    } catch (error) {
+      // The settings work without it.
+      console.error("HA2ATV Notifications:", error);
+    }
+    if (found && JSON.stringify(found) !== this.#seen) {
+      this.#seen = JSON.stringify(found);
+      this.#pairing?.remove();
+      this.#pairing = this.#connection(found);
+      const waits = found.doorbells.some(({ paired }) => !paired);
+      const main = this.shadowRoot.querySelector("main");
+      if (this.#pairing) main[waits ? "prepend" : "append"](this.#pairing);
+    }
+    clearTimeout(this.#timer);
+    if (this.isConnected && found?.doorbells.some(({ paired }) => !paired))
+      this.#timer = setTimeout(() => this.#look(), LOOK_AGAIN);
+  }
+
+  #connection({ address, maybe_docker, doorbells }) {
+    if (!doorbells.length) return undefined;
+    // Opened at another address than its own, it is behind Docker's network.
+    const docker = maybe_docker && location.hostname !== address;
+    const card = element("section", { className: "card pairing" });
+    const waiting = doorbells.filter(({ paired }) => !paired);
+    const state = (tag, title, words, className = "") =>
+      element(
+        tag,
+        { className: "state" },
+        element("h2", { textContent: this.#text(title) }),
+        element("span", { className, textContent: this.#text(words) }),
+      );
+    if (!waiting.length) {
+      const inside = element(
+        "div",
+        {},
+        element("p", { textContent: this.#text("connection_note") }),
+        this.#rules(address, doorbells),
+      );
+      card.append(element("details", {}, state("summary", "connection", "paired", "done"), inside));
+      return card;
+    }
+    const tests = waiting.map(({ name, port }) =>
+      element("a", {
+        className: "button",
+        href: `http://${address}:${port}/`,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        textContent: [this.#text("test_connection"), name].filter(Boolean).join(": "),
+      }),
+    );
+    const inside = element(
+      "div",
+      {},
+      state("div", "pair", "not_paired"),
+      element("p", { textContent: this.#text("pair_note") }),
+    );
+    card.append(inside);
+    if (docker) {
+      inside.append(this.#stuck("docker", "docker_note"));
+      return card;
+    }
+    inside.append(
+      element(
+        "div",
+        { className: "check" },
+        ...tests,
+        element("p", { textContent: this.#text("test_connection_note") }),
+      ),
+    );
+    if (waiting.some(({ late }) => late))
+      inside.append(this.#stuck("stuck", "stuck_note", this.#rules(address, doorbells)));
+    return card;
+  }
+
+  #stuck(title, words, ...more) {
+    return element(
+      "div",
+      { className: "stuck" },
+      element("h3", { textContent: this.#text(title) }),
+      element("p", { textContent: this.#text(words) }),
+      ...more,
+    );
+  }
+
+  /* What a firewall between Apple TV and Home Assistant has to let through. */
+  #rules(address, doorbells) {
+    const rule = (name, words) =>
+      element("div", {}, element("dt", { textContent: name }), element("dd", { textContent: words }));
+    const port = doorbells.map((doorbell) => doorbell.port).join(", ");
+    return element(
+      "div",
+      { className: "rules" },
+      element(
+        "dl",
+        {},
+        rule(this.#text("tcp_port", { port }), this.#text("tcp_note", { address })),
+        rule(this.#text("udp_port"), this.#text("udp_note", { address })),
+      ),
+      element("a", {
+        href: NETWORKS,
+        target: "_blank",
+        rel: "noopener",
+        textContent: this.#text("networks_help"),
+      }),
+    );
   }
 
   #group(name, rows) {

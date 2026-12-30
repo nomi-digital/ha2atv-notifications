@@ -22,6 +22,7 @@
     "frontend",
     "homekit",
     "http",
+    "network",
     "panel_custom",
     "persistent_notification",
     "websocket_api"

@@ -12,6 +12,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 
+from .connection import async_connection
 from .const import (
     CONF_BACKGROUND,
     CONF_DETAILS,
@@ -65,6 +66,7 @@ async def async_setup_page(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_category)
     websocket_api.async_register_command(hass, _ws_preview)
     websocket_api.async_register_command(hass, _ws_test)
+    websocket_api.async_register_command(hass, _ws_connection)
 
 
 async def async_add_page(hass: HomeAssistant) -> None:
@@ -214,3 +216,15 @@ async def _ws_test(
     waiting = screen.busy
     await screen.async_send_test(details=msg["details"])
     connection.send_result(msg["id"], {"waiting": waiting})
+
+
+@websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/connection"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_connection(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return which doorbells are paired, and the address and ports they use."""
+    if (screen := _screen(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], await async_connection(hass, screen.entry))

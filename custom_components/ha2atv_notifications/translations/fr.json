@@ -80,7 +80,24 @@
     "back": "Retour",
     "appearance": "Apparence",
     "notifications": "Notifications",
-    "no_show": "Rien sur l’Apple TV ?"
+    "no_show": "Rien sur l’Apple TV ?",
+    "pair": "Jumeler avec Apple Home",
+    "pair_note": "Dans l’app Maison sur iPhone ou iPad, touchez + > Ajouter un accessoire, puis scannez le code affiché dans les notifications de Home Assistant.",
+    "not_paired": "Non jumelée",
+    "paired": "Jumelée avec Apple Home",
+    "test_connection": "Tester la connexion",
+    "test_connection_note": "Utilisez l’iPhone ou l’iPad qui sert au jumelage. Si une courte ligne de code s’affiche, la connexion fonctionne. Si la page ne se charge pas, vérifiez le pare-feu.",
+    "stuck": "L’app Maison ne termine pas le jumelage",
+    "stuck_note": "Un pare-feu bloque peut-être la connexion. Autorisez ces connexions sur votre routeur :",
+    "tcp_port": "Port TCP {port}",
+    "tcp_note": "De l’iPhone, l’iPad et l’Apple TV vers {address}",
+    "udp_port": "UDP, tous les ports",
+    "udp_note": "Entre l’Apple TV et {address}, dans les deux sens",
+    "connection": "Connexion",
+    "connection_note": "Nécessaire uniquement si l’Apple TV et Home Assistant sont sur des réseaux distincts :",
+    "networks_help": "Réseaux séparés et VLAN",
+    "docker": "Mode réseau de Docker",
+    "docker_note": "Home Assistant s’exécute dans Docker sans le réseau de l’hôte : Apple Home ne peut pas y accéder. Réglez le mode réseau du conteneur sur host, puis redémarrez-le."
   },
   "entity": {
     "event": {

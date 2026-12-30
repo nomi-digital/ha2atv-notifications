@@ -35,6 +35,8 @@ class WordsTest(unittest.TestCase):
         used |= set(re.findall(r'#fail\(error, "([a-z_]+)"', script))
         used |= {"categories_note", "no_categories_note", "door_note_text"}
         used |= {"one_notification", "list", "opened", "sent", "waiting"}
+        used |= {"pair", "not_paired", "connection", "paired"}
+        used |= {"docker", "docker_note", "stuck", "stuck_note"}
         english = json.loads((Path(PACKAGE) / "translations" / "en.json").read_text())
         self.assertEqual(used, set(english["config_panel"]))
 

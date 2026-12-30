@@ -80,7 +80,24 @@
     "back": "Terug",
     "appearance": "Weergave",
     "notifications": "Meldingen",
-    "no_show": "Niets te zien op Apple TV?"
+    "no_show": "Niets te zien op Apple TV?",
+    "pair": "Koppelen met Apple Home",
+    "pair_note": "Tik in de Woning-app op iPhone of iPad op + > Voeg accessoire toe en scan de code bij Notificaties in Home Assistant.",
+    "not_paired": "Niet gekoppeld",
+    "paired": "Gekoppeld met Apple Home",
+    "test_connection": "Verbinding testen",
+    "test_connection_note": "Gebruik de iPhone of iPad waarmee je koppelt. Zie je een korte regel code, dan werkt de verbinding. Laadt de pagina niet, controleer dan de firewall.",
+    "stuck": "De Woning-app rondt het koppelen niet af",
+    "stuck_note": "Mogelijk blokkeert een firewall de verbinding. Sta deze verbindingen toe in je router:",
+    "tcp_port": "TCP-poort {port}",
+    "tcp_note": "Van iPhone, iPad en Apple TV naar {address}",
+    "udp_port": "UDP, alle poorten",
+    "udp_note": "Tussen Apple TV en {address}, in beide richtingen",
+    "connection": "Verbinding",
+    "connection_note": "Alleen nodig als Apple TV en Home Assistant op aparte netwerken zitten:",
+    "networks_help": "Aparte netwerken en VLAN’s",
+    "docker": "Netwerkmodus van Docker",
+    "docker_note": "Home Assistant draait in Docker zonder hostnetwerk, dus Apple Home kan er niet bij. Zet de netwerkmodus van de container op host en start de container opnieuw."
   },
   "entity": {
     "event": {

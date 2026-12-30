@@ -80,7 +80,24 @@
     "back": "Atrás",
     "appearance": "Apariencia",
     "notifications": "Notificaciones",
-    "no_show": "¿No aparece nada en el Apple TV?"
+    "no_show": "¿No aparece nada en el Apple TV?",
+    "pair": "Enlazar con Apple Home",
+    "pair_note": "En la app Casa del iPhone o iPad, toca + > Añadir accesorio y escanea el código que aparece en Notificaciones de Home Assistant.",
+    "not_paired": "Sin enlazar",
+    "paired": "Enlazado con Apple Home",
+    "test_connection": "Probar la conexión",
+    "test_connection_note": "Usa el iPhone o iPad con el que vas a enlazar. Si aparece una línea corta de código, la conexión funciona. Si la página no se carga, revisa el cortafuegos.",
+    "stuck": "La app Casa no termina de enlazar",
+    "stuck_note": "Es posible que un cortafuegos bloquee la conexión. Permite estas conexiones en el router:",
+    "tcp_port": "Puerto TCP {port}",
+    "tcp_note": "Desde el iPhone, el iPad y el Apple TV hacia {address}",
+    "udp_port": "UDP, cualquier puerto",
+    "udp_note": "Entre el Apple TV y {address}, en ambos sentidos",
+    "connection": "Conexión",
+    "connection_note": "Solo hace falta si el Apple TV y Home Assistant están en redes distintas:",
+    "networks_help": "Redes separadas y VLAN",
+    "docker": "Modo de red de Docker",
+    "docker_note": "Home Assistant se ejecuta en Docker sin la red del host, así que Apple Home no puede acceder. Cambia el modo de red del contenedor a host y reinícialo."
   },
   "entity": {
     "event": {

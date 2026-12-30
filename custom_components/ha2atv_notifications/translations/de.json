@@ -80,7 +80,24 @@
     "back": "Zurück",
     "appearance": "Darstellung",
     "notifications": "Benachrichtigungen",
-    "no_show": "Nichts auf dem Apple TV zu sehen?"
+    "no_show": "Nichts auf dem Apple TV zu sehen?",
+    "pair": "Mit Apple Home koppeln",
+    "pair_note": "In der Home-App auf dem iPhone oder iPad auf + > Gerät hinzufügen tippen und den Code aus den Benachrichtigungen in Home Assistant scannen.",
+    "not_paired": "Nicht gekoppelt",
+    "paired": "Mit Apple Home gekoppelt",
+    "test_connection": "Verbindung testen",
+    "test_connection_note": "Auf dem iPhone oder iPad öffnen, mit dem gekoppelt wird. Erscheint eine kurze Codezeile, funktioniert die Verbindung. Lädt die Seite nicht, die Firewall prüfen.",
+    "stuck": "Die Home-App schließt die Kopplung nicht ab",
+    "stuck_note": "Möglicherweise blockiert eine Firewall die Verbindung. Diese Verbindungen im Router erlauben:",
+    "tcp_port": "TCP-Port {port}",
+    "tcp_note": "Von iPhone, iPad und Apple TV zu {address}",
+    "udp_port": "UDP, alle Ports",
+    "udp_note": "Zwischen Apple TV und {address}, in beide Richtungen",
+    "connection": "Verbindung",
+    "connection_note": "Nur nötig, wenn Apple TV und Home Assistant in getrennten Netzwerken sind:",
+    "networks_help": "Getrennte Netzwerke und VLANs",
+    "docker": "Docker-Netzwerkmodus",
+    "docker_note": "Home Assistant läuft in Docker ohne Host-Netzwerk und ist für Apple Home nicht erreichbar. Den Netzwerkmodus des Containers auf host stellen und den Container neu starten."
   },
   "entity": {
     "event": {

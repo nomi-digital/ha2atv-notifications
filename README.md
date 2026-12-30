@@ -1,4 +1,4 @@
-# HA2ATV Notifications
+# <picture><img src="docs/images/logo.png" width="44" height="44" alt="" align="top"></picture> HA2ATV Notifications
 
 **Home Assistant notifications for Apple TV**
 

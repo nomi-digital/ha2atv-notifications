@@ -475,29 +475,30 @@ class AlertsSettings extends HTMLElement {
     let found;
     try {
       found = await this.#ask("connection");
-    } catch (error) {
-      // The settings work without it.
-      console.error("HA2ATV Notifications:", error);
+    } catch {
+      // The settings work without it, so ask again later.
     }
     if (found && JSON.stringify(found) !== this.#seen) {
       this.#seen = JSON.stringify(found);
       this.#pairing?.remove();
       this.#pairing = this.#connection(found);
-      const waits = found.doorbells.some(({ paired }) => !paired);
+      const waits = found.doorbells.some(({ paired }) => paired === false);
       const main = this.shadowRoot.querySelector("main");
       if (this.#pairing) main[waits ? "prepend" : "append"](this.#pairing);
     }
     clearTimeout(this.#timer);
-    if (this.isConnected && found?.doorbells.some(({ paired }) => !paired))
+    if (this.isConnected && !found?.doorbells.every(({ paired }) => paired))
       this.#timer = setTimeout(() => this.#look(), LOOK_AGAIN);
   }
 
-  #connection({ address, maybe_docker, doorbells }) {
+  #connection({ addresses, maybe_docker, doorbells }) {
     if (!doorbells.length) return undefined;
-    // Opened at another address than its own, it is behind Docker's network.
-    const docker = maybe_docker && location.hostname !== address;
+    // The address this page came from is one that this network can reach.
+    const here = location.hostname;
+    const address = addresses.includes(here) ? here : addresses[0];
+    const docker = maybe_docker && address !== here;
     const card = element("section", { className: "card pairing" });
-    const waiting = doorbells.filter(({ paired }) => !paired);
+    const waiting = doorbells.filter(({ paired }) => paired === false);
     const state = (tag, title, words, className = "") =>
       element(
         tag,
@@ -506,6 +507,7 @@ class AlertsSettings extends HTMLElement {
         element("span", { className, textContent: this.#text(words) }),
       );
     if (!waiting.length) {
+      if (doorbells.some(({ paired }) => !paired)) return undefined;
       const inside = element(
         "div",
         {},
@@ -531,7 +533,8 @@ class AlertsSettings extends HTMLElement {
       element("p", { textContent: this.#text("pair_note") }),
     );
     card.append(inside);
-    if (docker) {
+    // Opened at an IP address other than its own, it is behind Docker's network.
+    if (docker && /^[\d.]+$/.test(here)) {
       inside.append(this.#stuck("docker", "docker_note"));
       return card;
     }
@@ -545,6 +548,8 @@ class AlertsSettings extends HTMLElement {
     );
     if (waiting.some(({ late }) => late))
       inside.append(this.#stuck("stuck", "stuck_note", this.#rules(address, doorbells)));
+    // Opened by name, there is no telling, so it gets both.
+    if (docker) inside.append(this.#stuck("docker", "docker_note"));
     return card;
   }
 

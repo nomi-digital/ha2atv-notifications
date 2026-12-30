@@ -97,7 +97,7 @@
     "connection_note": "Nur nötig, wenn Apple TV und Home Assistant in getrennten Netzwerken sind:",
     "networks_help": "Getrennte Netzwerke und VLANs",
     "docker": "Docker-Netzwerkmodus",
-    "docker_note": "Home Assistant läuft in Docker ohne Host-Netzwerk und ist für Apple Home nicht erreichbar. Den Netzwerkmodus des Containers auf host stellen und den Container neu starten."
+    "docker_note": "Ohne Host-Netzwerk kann Apple Home Home Assistant in Docker nicht erreichen. Den Netzwerkmodus des Containers auf host stellen und den Container neu starten."
   },
   "entity": {
     "event": {

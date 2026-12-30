@@ -97,7 +97,7 @@
     "connection_note": "Solo hace falta si el Apple TV y Home Assistant están en redes distintas:",
     "networks_help": "Redes separadas y VLAN",
     "docker": "Modo de red de Docker",
-    "docker_note": "Home Assistant se ejecuta en Docker sin la red del host, así que Apple Home no puede acceder. Cambia el modo de red del contenedor a host y reinícialo."
+    "docker_note": "Sin la red del host, Apple Home no puede acceder a Home Assistant en Docker. Cambia el modo de red del contenedor a host y reinícialo."
   },
   "entity": {
     "event": {

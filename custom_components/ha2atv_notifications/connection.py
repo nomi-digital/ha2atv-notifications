@@ -1,5 +1,6 @@
 """Whether each doorbell is in Apple Home yet, and what its connection needs."""
 
+from contextlib import suppress
 from datetime import timedelta
 from ipaddress import ip_address, ip_network
 from typing import Any
@@ -23,7 +24,7 @@ DOCKER_NETWORKS = ip_network("172.16.0.0/12")
 async def async_connection(
     hass: HomeAssistant, entry: AlertsConfigEntry
 ) -> dict[str, Any]:
-    """Return Home Assistant's address, and each doorbell HomeKit Bridge offers."""
+    """Return Home Assistant's addresses, and each doorbell HomeKit Bridge offers."""
     offered = [(None, entry.data.get(CONF_HOMEKIT_ENTRY_ID))]
     for tv, homekit_id in entry.data.get(CONF_TV_HOMEKIT_ENTRY_IDS, {}).items():
         if tv in entry.subentries:
@@ -31,29 +32,29 @@ async def async_connection(
     doorbells = []
     for name, homekit_id in offered:
         homekit = homekit_id and hass.config_entries.async_get_entry(homekit_id)
-        if not homekit or homekit.state is not ConfigEntryState.LOADED:
+        if not homekit or homekit.disabled_by:
             continue
-        try:
-            paired = bool(homekit.runtime_data.homekit.driver.state.paired)
-        except AttributeError:
-            # HomeKit Bridge is still starting, or keeps this elsewhere now.
-            continue
+        paired = None
+        if homekit.state is ConfigEntryState.LOADED:
+            # Unknown while HomeKit Bridge starts, or if it keeps this elsewhere one day.
+            with suppress(AttributeError):
+                paired = bool(homekit.runtime_data.homekit.driver.state.paired)
         doorbells.append(
             {
                 "name": name,
                 "port": homekit.data[CONF_PORT],
                 "paired": paired,
-                "late": not paired
+                "late": paired is False
                 and dt_util.utcnow() - homekit.created_at > LONG_ENOUGH,
             }
         )
-    addresses = await network.async_get_announce_addresses(hass)
-    address = next((one for one in addresses if ":" not in one), None)
+    announced = await network.async_get_announce_addresses(hass)
+    addresses = [address for address in announced if ":" not in address]
     return {
-        "address": address,
+        "addresses": addresses,
         # A home network can use these addresses too, so the page checks its own as well.
-        "maybe_docker": address is not None
-        and is_docker_env()
-        and ip_address(address) in DOCKER_NETWORKS,
-        "doorbells": doorbells if address else [],
+        "maybe_docker": is_docker_env()
+        and bool(addresses)
+        and all(ip_address(address) in DOCKER_NETWORKS for address in addresses),
+        "doorbells": doorbells if addresses else [],
     }

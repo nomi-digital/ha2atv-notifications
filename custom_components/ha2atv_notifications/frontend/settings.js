@@ -26,15 +26,15 @@ const TEST_TIMEOUT = 6000;
 
 /* Whether this device gets any answer at all. What it says stays hidden from the page. */
 async function reaches(address) {
+  const waiting = new AbortController();
+  const timer = setTimeout(() => waiting.abort(), TEST_TIMEOUT);
   try {
-    await fetch(address, {
-      mode: "no-cors",
-      cache: "no-store",
-      signal: AbortSignal.timeout(TEST_TIMEOUT),
-    });
+    await fetch(address, { mode: "no-cors", cache: "no-store", signal: waiting.signal });
     return true;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -519,6 +519,8 @@ class AlertsSettings extends HTMLElement {
   }
 
   #connection({ addresses, maybe_docker, doorbells }) {
+    const before = this.#tested;
+    this.#tested = undefined;
     if (!doorbells.length) return undefined;
     // The address this page came from is one that this network can reach.
     const here = location.hostname;
@@ -567,7 +569,7 @@ class AlertsSettings extends HTMLElement {
         });
       const button = element("button", { type: "button", className: "button", textContent });
       button.addEventListener("click", async () => {
-        const tested = { name, port, outcome: "testing" };
+        const tested = { name, href, outcome: "testing" };
         show(tested);
         const outcome = (await reaches(href)) ? "works" : "fails";
         // Another test may have started, or the card been drawn again, in the meantime.
@@ -578,8 +580,10 @@ class AlertsSettings extends HTMLElement {
       return button;
     });
     this.#retell = () => show(this.#tested);
-    if (waiting.some(({ port }) => port === this.#tested?.port)) this.#retell();
-    else this.#tested = undefined;
+    // A result only counts for the same doorbell at the same address.
+    const same = ({ name, port }) =>
+      name === before?.name && `http://${address}:${port}/` === before.href;
+    if (waiting.some(same)) show(before);
     const inside = element(
       "div",
       {},

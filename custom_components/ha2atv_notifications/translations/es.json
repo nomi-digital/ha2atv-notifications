@@ -87,7 +87,7 @@
     "paired": "Enlazado con Apple Home",
     "test_connection": "Probar la conexión",
     "test_connection_note": "Usa el iPhone o iPad con el que vas a enlazar. Si aparece una línea corta de código, la conexión funciona. Si la página no se carga, revisa el cortafuegos.",
-    "stuck": "La app Casa no termina de enlazar",
+    "stuck": "La app Casa se queda en «Configurando…»",
     "stuck_note": "Es posible que un cortafuegos bloquee la conexión. Permite estas conexiones en el router:",
     "tcp_port": "Puerto TCP {port}",
     "tcp_note": "Desde el iPhone, el iPad y el Apple TV hacia {address}",

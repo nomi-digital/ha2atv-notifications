@@ -87,7 +87,7 @@
     "paired": "Jumelée avec Apple Home",
     "test_connection": "Tester la connexion",
     "test_connection_note": "Utilisez l’iPhone ou l’iPad qui sert au jumelage. Si une courte ligne de code s’affiche, la connexion fonctionne. Si la page ne se charge pas, vérifiez le pare-feu.",
-    "stuck": "L’app Maison ne termine pas le jumelage",
+    "stuck": "L’app Maison reste sur « Configuration… »",
     "stuck_note": "Un pare-feu bloque peut-être la connexion. Autorisez ces connexions sur votre routeur :",
     "tcp_port": "Port TCP {port}",
     "tcp_note": "De l’iPhone, l’iPad et l’Apple TV vers {address}",

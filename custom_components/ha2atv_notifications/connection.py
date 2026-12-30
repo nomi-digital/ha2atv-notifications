@@ -55,6 +55,6 @@ async def async_connection(
         # A home network can use these addresses too, so the page checks its own as well.
         "maybe_docker": is_docker_env()
         and bool(addresses)
-        and all(ip_address(address) in DOCKER_NETWORKS for address in addresses),
+        and ip_address(addresses[0]) in DOCKER_NETWORKS,
         "doorbells": doorbells if addresses else [],
     }

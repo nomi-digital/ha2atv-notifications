@@ -22,6 +22,21 @@ const NETWORKS =
   "https://github.com/nomi-digital/ha2atv-notifications/blob/main/docs/guide.md#separate-networks-and-vlans";
 /* How often to look for a new pairing while the page waits for one. */
 const LOOK_AGAIN = 5000;
+const TEST_TIMEOUT = 6000;
+
+/* Whether this device gets any answer at all. What it says stays hidden from the page. */
+async function reaches(address) {
+  try {
+    await fetch(address, {
+      mode: "no-cors",
+      cache: "no-store",
+      signal: AbortSignal.timeout(TEST_TIMEOUT),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const STYLE = `
   :host {
@@ -253,17 +268,27 @@ const STYLE = `
   .state + p { margin-top: 4px; }
   .check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
   .check p { flex: 1 1 300px; }
+  .result { margin-top: 12px; font-size: 14px; color: var(--secondary-text-color); }
+  .result:empty { display: none; }
+  .result strong { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--primary-text-color); }
+  .result strong::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--secondary-text-color); }
+  .result .works::before { background: var(--success-color, #43a047); }
+  .result .fails::before { background: var(--error-color, #db4437); }
+  .stuck[hidden] { display: none; }
   .button {
     display: inline-grid;
     place-items: center;
     min-height: 40px;
     padding: 8px 20px;
+    border: 0;
     border-radius: 20px;
     background: var(--primary-color);
     color: var(--text-primary-color, #fff);
+    font-family: inherit;
     font-size: 14px;
     font-weight: 500;
     text-decoration: none;
+    cursor: pointer;
   }
   .stuck { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--divider-color); }
   h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
@@ -333,6 +358,8 @@ class AlertsSettings extends HTMLElement {
   #pairing;
   #seen;
   #timer;
+  #tested;
+  #retell;
   #full = element("img", { className: "full", alt: "", hidden: true });
 
   constructor() {
@@ -517,15 +544,42 @@ class AlertsSettings extends HTMLElement {
       card.append(element("details", {}, state("summary", "connection", "paired", "done"), inside));
       return card;
     }
-    const tests = waiting.map(({ name, port }) =>
-      element("a", {
-        className: "button",
-        href: `http://${address}:${port}/`,
-        target: "_blank",
-        rel: "noopener noreferrer",
-        textContent: [this.#text("test_connection"), name].filter(Boolean).join(": "),
-      }),
-    );
+    const result = element("div", { className: "result", role: "status" });
+    const stuck = this.#stuck("stuck", "stuck_note", this.#rules(address, doorbells));
+    stuck.hidden = !waiting.some(({ late }) => late);
+    const show = (tested) => {
+      this.#tested = tested;
+      this.#result(result, tested);
+      if (tested.outcome === "fails") stuck.hidden = false;
+    };
+    // Browsers don't let a secure page ask an address like this, so that opens it instead.
+    const secure = location.protocol === "https:";
+    const tests = waiting.map(({ name, port }) => {
+      const href = `http://${address}:${port}/`;
+      const textContent = [this.#text("test_connection"), name].filter(Boolean).join(": ");
+      if (secure)
+        return element("a", {
+          className: "button",
+          href,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          textContent,
+        });
+      const button = element("button", { type: "button", className: "button", textContent });
+      button.addEventListener("click", async () => {
+        const tested = { name, port, outcome: "testing" };
+        show(tested);
+        const outcome = (await reaches(href)) ? "works" : "fails";
+        // Another test may have started, or the card been drawn again, in the meantime.
+        if (this.#tested !== tested) return;
+        this.#tested = { ...tested, outcome };
+        this.#retell();
+      });
+      return button;
+    });
+    this.#retell = () => show(this.#tested);
+    if (waiting.some(({ port }) => port === this.#tested?.port)) this.#retell();
+    else this.#tested = undefined;
     const inside = element(
       "div",
       {},
@@ -543,14 +597,36 @@ class AlertsSettings extends HTMLElement {
         "div",
         { className: "check" },
         ...tests,
-        element("p", { textContent: this.#text("test_connection_note") }),
+        element("p", {
+          textContent: [
+            this.#text("test_connection_note"),
+            secure && this.#text("test_page_note"),
+          ]
+            .filter(Boolean)
+            .join(" "),
+        }),
       ),
+      result,
+      stuck,
     );
-    if (waiting.some(({ late }) => late))
-      inside.append(this.#stuck("stuck", "stuck_note", this.#rules(address, doorbells)));
     // Opened by name, there is no telling, so it gets both.
     if (docker) inside.append(this.#stuck("docker", "docker_note"));
     return card;
+  }
+
+  #result(place, { name, outcome }) {
+    const [title, note] = {
+      testing: [this.#text("testing")],
+      works: [this.#text("connected"), this.#text("connected_note")],
+      fails: [this.#text("not_connected"), this.#text("not_connected_note")],
+    }[outcome];
+    place.replaceChildren(
+      element("strong", {
+        className: outcome,
+        textContent: [name, title].filter(Boolean).join(": "),
+      }),
+      ...(note ? [note] : []),
+    );
   }
 
   #stuck(title, words, ...more) {

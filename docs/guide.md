@@ -406,6 +406,21 @@ If nothing appears on Apple TV:
 2. Open HA2ATV Virtual Doorbell in the Home app. If it has no picture, check that Home Assistant is running and on the same network.
 3. Wait a minute, then select **Send a test notification**. A new notification waits until the one on screen has left.
 
+### Separate networks and VLANs
+
+If the Home app stays on "Setting up" and then can't add HA2ATV Virtual Doorbell, a firewall may be blocking the connection. mDNS forwarding lets devices find each other. Pairing and video need two more rules:
+
+| Protocol | From | To | Port | Used for |
+| --- | --- | --- | --- | --- |
+| TCP | iPhone, iPad and Apple TV | Home Assistant | 21100 | Pairing and notifications |
+| UDP | Home Assistant and Apple TV, both ways | Each other | Chosen by Apple TV each time | Video |
+
+- **Find the port:** go to **Settings > Devices & services > HomeKit Bridge**. The number follows the name HA2ATV virtual doorbell. If 21100 was in use during setup, it is the next free port. A Virtual Doorbell for one Apple TV has a port of its own, such as 21101.
+- **Test the connection:** on the iPhone or iPad, open `http://HOME-ASSISTANT-ADDRESS:21100` in Safari, with the IP address of Home Assistant. A short line such as `{"status":-70402}` means the connection works. If the page doesn't load, check the firewall.
+- **Docker:** run the Home Assistant container with host networking.
+
+### Logs and reports
+
 HA2ATV Notifications writes its warnings and errors to the [Home Assistant log](https://www.home-assistant.io/integrations/system_log/), under **Settings > System > Logs**.
 
 Report a problem under [Issues](https://github.com/nomi-digital/ha2atv-notifications/issues).

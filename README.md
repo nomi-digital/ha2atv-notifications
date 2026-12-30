@@ -123,6 +123,7 @@ Missed a notification? Select the bell in HA2ATV to read past notifications, and
 ## <picture><img src="docs/images/icon-help.svg" width="34" height="24" alt="" align="top"></picture>Help
 
 - [Nothing appears on Apple TV](docs/guide.md#troubleshooting)
+- [Separate networks and VLANs](docs/guide.md#separate-networks-and-vlans)
 - [Limits](docs/guide.md#limits)
 - [Update](docs/guide.md#update) or [remove](docs/guide.md#remove)
 - [Report a problem](https://github.com/nomi-digital/ha2atv-notifications/issues) with both version numbers, for HA2ATV Notifications and Home Assistant

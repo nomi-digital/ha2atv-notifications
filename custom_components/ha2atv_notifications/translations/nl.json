@@ -87,7 +87,7 @@
     "paired": "Gekoppeld met Apple Home",
     "test_connection": "Verbinding testen",
     "test_connection_note": "Gebruik de iPhone of iPad waarmee je koppelt. Zie je een korte regel code, dan werkt de verbinding. Laadt de pagina niet, controleer dan de firewall.",
-    "stuck": "De Woning-app blijft op “Configureren…” staan",
+    "stuck": "Als de Woning-app op “Configureren…” blijft staan",
     "stuck_note": "Mogelijk blokkeert een firewall de verbinding. Sta deze verbindingen toe in je router:",
     "tcp_port": "TCP-poort {port}",
     "tcp_note": "Van iPhone, iPad en Apple TV naar {address}",

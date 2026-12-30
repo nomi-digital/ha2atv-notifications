@@ -87,7 +87,7 @@
     "paired": "Mit Apple Home gekoppelt",
     "test_connection": "Verbindung testen",
     "test_connection_note": "Auf dem iPhone oder iPad öffnen, mit dem gekoppelt wird. Erscheint eine kurze Codezeile, funktioniert die Verbindung. Lädt die Seite nicht, die Firewall prüfen.",
-    "stuck": "Die Home-App bleibt bei „Konfigurieren …“ stehen",
+    "stuck": "Wenn die Home-App bei „Konfigurieren …“ stehen bleibt",
     "stuck_note": "Möglicherweise blockiert eine Firewall die Verbindung. Diese Verbindungen im Router erlauben:",
     "tcp_port": "TCP-Port {port}",
     "tcp_note": "Von iPhone, iPad und Apple TV zu {address}",

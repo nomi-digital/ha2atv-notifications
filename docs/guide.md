@@ -443,6 +443,14 @@ mDNS forwarding lets devices find each other. Pairing and video need two more ru
 - **Test in Safari:** for version 1.2 and earlier. With an `https` address, **Test connection** opens the same page. On the iPhone or iPad, open `http://HOME-ASSISTANT-ADDRESS:21100` in Safari, with the IP address of Home Assistant. A short line such as `{"status":-70402}` means the connection works. If the page doesn't load, check the firewall.
 - **Docker:** run the Home Assistant container with host networking. Without it, Apple Home can't reach Home Assistant.
 
+### VPNs such as Tailscale
+
+A VPN can send traffic away from your home network and stop pairing.
+
+- **On the iPhone or iPad:** turn the VPN off, pair, then turn it back on. To have Tailscale disconnect at home automatically, use [VPN On Demand](https://tailscale.com/docs/features/client/ios-vpn-on-demand) in the Tailscale app.
+- **If you can't turn it off:** pair with another iPhone or iPad that manages the same Apple Home.
+- **On the Home Assistant machine:** turn off `accept_routes` in Tailscale, unless you need it.
+
 ### Logs and reports
 
 HA2ATV Notifications writes its warnings and errors to the [Home Assistant log](https://www.home-assistant.io/integrations/system_log/), under **Settings > System > Logs**.

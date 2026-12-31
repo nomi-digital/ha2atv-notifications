@@ -33,5 +33,5 @@
   "issue_tracker": "https://github.com/nomi-digital/ha2atv-notifications/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.2.0"
+  "version": "1.3.0"
 }

@@ -12,7 +12,7 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 
 ## <picture><img src="docs/images/icon-updates.svg" width="34" height="24" alt="" align="top"></picture>Updates
 
-**1.3** · RELEASE DATE
+**1.3** · December 31, 2026
 
 - **Test connection:** a button in settings that checks whether your iPhone or iPad can reach Home Assistant. See [separate networks and VLANs](docs/guide.md#separate-networks-and-vlans)
 - **Pairing status:** paired or not paired with Apple Home, at a glance

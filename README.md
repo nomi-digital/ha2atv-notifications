@@ -12,14 +12,20 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 
 ## <picture><img src="docs/images/icon-updates.svg" width="34" height="24" alt="" align="top"></picture>Updates
 
+**1.3** · RELEASE DATE
+
+- **Test connection:** a button in settings that checks whether your iPhone or iPad can reach Home Assistant. See [separate networks and VLANs](docs/guide.md#separate-networks-and-vlans)
+- **Pairing status:** paired or not paired with Apple Home, at a glance
+- **Router settings:** the exact ports and address to allow through a firewall
+
+<details>
+<summary>Earlier versions</summary>
+
 **1.2** · December 30, 2026
 
 - **Full-screen details:** values as a ring, bars or tiles, and longer text in full. See [details](docs/guide.md#details)
 - **Camera pictures:** a picture from any Home Assistant camera
 - **Taller notifications:** more room for longer messages, and more space in lists
-
-<details>
-<summary>Earlier versions</summary>
 
 **1.1** · December 29, 2026
 
@@ -59,7 +65,7 @@ You need:
 
    <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=ha2atv_notifications"><img src="docs/images/start-setup.svg" width="380" alt="Start setup, my.home-assistant.io/redirect/config_flow_start"></a>
 
-3. **Add HA2ATV Virtual Doorbell to your Apple Home.** In Home Assistant, open **Notifications** at the bottom of the sidebar. In the Home app on your iPhone or iPad, tap **+ > Add Accessory** and scan the code in the HomeKit Pairing message. The Home app on a Mac can't add accessories. Apple Home says the accessory isn't certified, as it does for anything added through HomeKit Bridge. Add it anyway. Then, on Apple TV, go to **Settings > AirPlay and Apple Home > Cameras & Doorbells** and check that **Doorbell Notifications** is on for HA2ATV Virtual Doorbell.
+3. **Add HA2ATV Virtual Doorbell to your Apple Home.** In Home Assistant, open **Notifications** at the bottom of the sidebar. In the Home app on your iPhone or iPad, tap **+ > Add Accessory** and scan the code in the HomeKit Pairing message. The Home app on a Mac can't add accessories. Apple Home says the accessory isn't certified, as it does for anything added through HomeKit Bridge. Add it anyway. If the Home app stays on "Setting up", [test the connection](docs/guide.md#separate-networks-and-vlans). Then, on Apple TV, go to **Settings > AirPlay and Apple Home > Cameras & Doorbells** and check that **Doorbell Notifications** is on for HA2ATV Virtual Doorbell.
 4. **Test.** Go to **Settings > Devices & services > HA2ATV Notifications**, select **HA2ATV Notifications settings**, then **Send a test notification**. Apple TV shows "Test notification: Notifications are working".
 
 Notifications may also appear on iPhone, iPad and Mac. To keep them on Apple TV only, [mute HA2ATV Virtual Doorbell](docs/guide.md#mute-ha2atv-virtual-doorbell-on-other-devices).

@@ -349,6 +349,8 @@ Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2A
 | Keep a copy in Home Assistant | On or off. Copies of notifications from automations stay in Notifications until dismissed, and appear in HA2ATV. The newest 100 are kept. |
 | Categories | A switch for each category your notifications have used |
 
+**Pair with Apple Home** is at the top of the page until HA2ATV Virtual Doorbell is in your Apple Home. After pairing, **Connection** at the bottom lists the ports it uses. See [separate networks and VLANs](#separate-networks-and-vlans).
+
 ## Mute HA2ATV Virtual Doorbell on other devices
 
 Optional. Stop HA2ATV Virtual Doorbell notifications on your other devices, and keep them on Apple TV. Set separately on each device.
@@ -408,16 +410,38 @@ If nothing appears on Apple TV:
 
 ### Separate networks and VLANs
 
-If the Home app stays on "Setting up" and then can't add HA2ATV Virtual Doorbell, a firewall may be blocking the connection. mDNS forwarding lets devices find each other. Pairing and video need two more rules:
+If the Home app stays on "Setting up" and then can't add HA2ATV Virtual Doorbell, a firewall may be blocking the connection.
+
+**Test the connection**
+
+1. On the iPhone or iPad you're pairing with, open Home Assistant.
+2. Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2ATV Notifications settings**.
+3. Select **Test connection**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/test-connection-dark.png">
+  <img src="images/test-connection-light.png" width="390" alt="Pair with Apple Home on the settings page: the Test connection button, the result Can't reach Home Assistant, and the TCP and UDP connections to allow on the router">
+</picture>
+
+| Result | Next step |
+| --- | --- |
+| Ready to pair | Add HA2ATV Virtual Doorbell in the Home app |
+| Can't reach Home Assistant | Check that the iPhone or iPad is on your home network, then allow the connections listed below the result |
+
+Test connection checks the iPhone or iPad only. Apple TV needs the same access.
+
+**Allow the connection**
+
+mDNS forwarding lets devices find each other. Pairing and video need two more rules:
 
 | Protocol | From | To | Port | Used for |
 | --- | --- | --- | --- | --- |
 | TCP | iPhone, iPad and Apple TV | Home Assistant | 21100 | Pairing and notifications |
 | UDP | Home Assistant and Apple TV, both ways | Each other | Chosen by Apple TV each time | Video |
 
-- **Find the port:** go to **Settings > Devices & services > HomeKit Bridge**. The number follows the name HA2ATV virtual doorbell. If 21100 was in use during setup, it is the next free port. A Virtual Doorbell for one Apple TV has a port of its own, such as 21101.
-- **Test the connection:** on the iPhone or iPad, open `http://HOME-ASSISTANT-ADDRESS:21100` in Safari, with the IP address of Home Assistant. A short line such as `{"status":-70402}` means the connection works. If the page doesn't load, check the firewall.
-- **Docker:** run the Home Assistant container with host networking.
+- **Find the port:** see **Pair with Apple Home** or **Connection** in the settings, or go to **Settings > Devices & services > HomeKit Bridge**. The number follows the name HA2ATV virtual doorbell. If 21100 was in use during setup, it is the next free port. A Virtual Doorbell for one Apple TV has a port of its own, such as 21101.
+- **Test in Safari:** for version 1.2 and earlier. With an `https` address, **Test connection** opens the same page. On the iPhone or iPad, open `http://HOME-ASSISTANT-ADDRESS:21100` in Safari, with the IP address of Home Assistant. A short line such as `{"status":-70402}` means the connection works. If the page doesn't load, check the firewall.
+- **Docker:** run the Home Assistant container with host networking. Without it, Apple Home can't reach Home Assistant.
 
 ### Logs and reports
 

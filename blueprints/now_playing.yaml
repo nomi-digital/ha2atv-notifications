@@ -48,9 +48,8 @@ blueprint:
               filter:
                 - domain: [media_player, remote, switch, input_boolean, binary_sensor]
 
-# A new song starts this again, so songs that are skipped do not show. Speakers that
-# play together show once.
-mode: restart
+mode: parallel
+max: 20
 max_exceeded: silent
 
 triggers:
@@ -61,10 +60,11 @@ triggers:
   - trigger: state
     id: start
     entity_id: !input players
-    from: ["off", standby, idle, "on"]
-    to: playing
+    from: ["off", standby, idle, "on", paused]
+    to: [playing, buffering]
 
 variables:
+  players: !input players
   show: !input show
   only: !input only
   player: "{{ trigger.entity_id }}"
@@ -76,8 +76,12 @@ conditions:
       {{ trigger.from_state is not none and trigger.to_state is not none
          and trigger.from_state.state not in ['unavailable', 'unknown']
          and trigger.to_state.state in ['playing', 'buffering'] }}
+  # Music that was paused for a while starts again. After a short pause, it goes on.
   - condition: template
-    value_template: "{{ show == 'song' or trigger.id == 'start' }}"
+    value_template: >-
+      {{ trigger.from_state.state != 'paused' or now() - trigger.from_state.last_changed
+         > timedelta(minutes=10) if trigger.id == 'start' else show == 'song'
+         and trigger.from_state.state in ['playing', 'buffering', 'paused'] }}
   - condition: template
     value_template: >-
       {{ not only or states(only) not in
@@ -94,6 +98,15 @@ actions:
            or state_attr(player, 'media_album_artist') or '' }}
       album: "{{ state_attr(player, 'media_album_name') or '' }}"
       kind: "{{ state_attr(player, 'media_content_type') or '' }}"
+  # Not a song that was skipped. Speakers that play together show it once.
+  - condition: template
+    value_template: >-
+      {{ (show == 'start' or song | string
+          == trigger.to_state.attributes.get('media_title', '') | string)
+         and player == (expand(players) | selectattr('state', 'eq', 'playing')
+           | selectattr('attributes.media_title', 'defined')
+           | selectattr('attributes.media_title', 'eq', state_attr(player, 'media_title'))
+           | map(attribute='entity_id') | sort | first | default(player)) }}
   # Films and shows say what they are, but music does not always.
   - condition: template
     value_template: >-

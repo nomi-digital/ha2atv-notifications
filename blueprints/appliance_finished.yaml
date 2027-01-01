@@ -122,7 +122,10 @@ variables:
   watts: !input watts
   minutes: !input minutes
   only: !input only
-  known: "{{ trigger.id == 'started' }}"
+  # A plug that was away may come back in the middle of a cycle.
+  known: >-
+    {{ trigger.id == 'started' and trigger.from_state is not none
+       and trigger.from_state.state | is_number }}
   began: "{{ now().timestamp() - (60 if trigger.id == 'started' else 0) }}"
   energy_before: "{{ states(energy) | float(-1) if energy else -1 }}"
 

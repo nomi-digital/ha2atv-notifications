@@ -591,10 +591,10 @@ class AlertScreen:
     def _hold(self, alert: Alert, doorbells: list[Doorbell]) -> None:
         if not self._list_after:
             return
-        # A list, as `all` alone would stop at the first that does not fit.
-        if all([self._held.add(doorbell.key, alert) for doorbell in doorbells]):
+        added = [self._held.add(doorbell.key, alert) for doorbell in doorbells]
+        if any(added):
             self._held_store.async_delay_save(self._held.data, 1)
-        else:
+        if not all(added):
             _LOGGER.warning("Too many notifications in quiet hours, so some will not show")
 
     @callback
@@ -628,7 +628,9 @@ class AlertScreen:
         if not self._held or not self._started or self._quiet_now():
             return
         held = self._held.take()
-        self._held_store.async_delay_save(self._held.data, 1)
+        # Each doorbell saves its own within a second. Later than that, a power cut in
+        # between shows them twice rather than never.
+        self._held_store.async_delay_save(self._held.data, 5)
         if not self._list_after:
             return
         now = dt_util.utcnow().timestamp()

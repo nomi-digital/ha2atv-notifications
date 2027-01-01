@@ -50,6 +50,7 @@ variables:
   only: !input only
   name: "{{ trigger.to_state.name }}"
   sensor: "{{ trigger.entity_id }}"
+  sensors: !input sensors
 
 conditions:
 #include only.txt
@@ -68,6 +69,11 @@ actions:
   - wait_template: "{{ states(sensor) not in ['on', 'open'] }}"
     timeout:
       minutes: 31
+  # Another one with the same name may still be open.
+  - condition: template
+    value_template: >-
+      {{ expand(sensors) | selectattr('name', 'eq', name)
+         | selectattr('state', 'in', ['on', 'open']) | list | count == 0 }}
   - action: ha2atv_notifications.stop_repeating
     data:
       title: "{{ name }}"

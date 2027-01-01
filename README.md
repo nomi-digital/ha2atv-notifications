@@ -12,14 +12,21 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 
 ## <picture><img src="docs/images/icon-updates.svg" width="34" height="24" alt="" align="top"></picture>Updates
 
+**1.4** · January 2027
+
+- **Ready-made automations:** six to set up from settings. Choose your sensors and save. See [ready-made automations](docs/guide.md#ready-made-automations)
+- **Quiet hours:** notifications held overnight, then shown as one list in the morning. See [quiet hours](docs/guide.md#quiet-hours)
+- **Graphs:** up to 24 hours of any sensor, full screen. See [graphs](docs/guide.md#graphs)
+- **Three values:** a layout with the first value larger
+
+<details>
+<summary>Earlier versions</summary>
+
 **1.3** · December 31, 2026
 
 - **Test connection:** a button in settings that checks whether your iPhone or iPad can reach Home Assistant. See [separate networks and VLANs](docs/guide.md#separate-networks-and-vlans)
 - **Pairing status:** paired or not paired with Apple Home, at a glance
 - **Router settings:** the exact ports and address to allow through a firewall
-
-<details>
-<summary>Earlier versions</summary>
 
 **1.2** · December 30, 2026
 
@@ -79,7 +86,22 @@ No new automation needed. Once set up, new messages in Home Assistant's **Notifi
 
 To choose what appears, see [categories](docs/guide.md#categories) and [settings](docs/guide.md#settings).
 
-## <picture><img src="docs/images/icon-automation.svg" width="34" height="24" alt="" align="top"></picture>Send a notification from an automation
+## <picture><img src="docs/images/icon-automation.svg" width="34" height="24" alt="" align="top"></picture>Ready-made automations
+
+Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2ATV Notifications settings**. Under **Ready-made automations**, select **Set up**, choose your sensors and save.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ready-made-dark.png">
+  <img src="docs/images/ready-made-light.png" width="420" alt="Ready-made automations on the settings page, each with a Set up button: Appliance finished, Low batteries, Car charged, Left open, Camera picture and Reminder">
+</picture>
+
+**Appliance finished** opens to a graph of the wash, with its time, energy and cost:
+
+<img src="docs/images/details-graph.webp" width="720" alt="A Washer finished notification opened full screen on Apple TV: a graph of the power used, beside the time, energy and cost">
+
+See [what each one needs](docs/guide.md#ready-made-automations).
+
+## <picture><img src="docs/images/icon-automation.svg" width="34" height="24" alt="" align="top"></picture>Write your own automation
 
 In the automation editor, add the action **Show a notification on Apple TV**, or use YAML:
 
@@ -94,7 +116,7 @@ data:
   color: purple
 ```
 
-Only `message` is required. Add `details` for values or longer text, or `camera` for a camera picture. Press the TV button on the remote to [open them full screen](docs/guide.md#details).
+Only `message` is required. Add `details` for values or longer text, `graph` for a sensor's history, or `camera` for a camera picture. Press the TV button on the remote to [open them full screen](docs/guide.md#details).
 
 <img src="docs/images/details-car.webp" width="720" alt="A Car charged notification over a paused movie. It opens full screen to show the battery at 80% in a ring, beside range, energy added, cost, charging time and finish time">
 

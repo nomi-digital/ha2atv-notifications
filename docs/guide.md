@@ -2,10 +2,12 @@
 
 Every setting, field and limit. To install, start with the [setup steps](../README.md#set-up).
 
+- [Ready-made automations](#ready-made-automations)
 - [Notifications from automations](#notifications-from-automations)
 - [Choose the Apple TV](#choose-the-apple-tv)
 - [Home Assistant notifications](#home-assistant-notifications)
 - [Categories](#categories)
+- [Quiet hours](#quiet-hours)
 - [Settings](#settings)
 - [Mute HA2ATV Virtual Doorbell on other devices](#mute-ha2atv-virtual-doorbell-on-other-devices)
 - [Limits](#limits)
@@ -14,6 +16,36 @@ Every setting, field and limit. To install, start with the [setup steps](../READ
 - [Troubleshooting](#troubleshooting)
 - [Update](#update)
 - [Remove](#remove)
+
+## Ready-made automations
+
+Six automations to set up without YAML. New in version 1.4.
+
+1. Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2ATV Notifications settings**.
+2. Under **Ready-made automations**, select **Set up** beside the one you want.
+3. Choose your sensors, then select **Save**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/ready-made-dark.png">
+  <img src="images/ready-made-light.png" width="420" alt="Ready-made automations on the settings page, each with a Set up button: Appliance finished, Low batteries, Car charged, Left open, Camera picture and Reminder">
+</picture>
+
+| Automation | Needs | On Apple TV |
+| --- | --- | --- |
+| Appliance finished | A power sensor, such as a smart plug | Opens to a graph with the running time. Add an energy sensor and a price for energy and cost. |
+| Low batteries | Battery sensors, found automatically | One list a day, lowest first. No notification when all are above your level. |
+| Car charged | A charging sensor and a battery sensor | Opens to the charge level and charging time. Add sensors for range, energy and cost. |
+| Left open | Door, window or garage sensors | Urgent, after the minutes you choose. Repeats every minute for up to 30 minutes, until closed. |
+| Camera picture | A camera and its motion or person sensor | Opens to the picture |
+| Reminder | Nothing | Your message, on the days and at the time you choose |
+
+- **More than one:** set up the same automation again for a dryer or a second car.
+- **One Apple TV:** choose it under **Apple TV**. Every Apple TV shows the notification if left empty.
+- **Only while you're watching:** choose your TV or amplifier under **Only while this is on**.
+- **Appliance finished too early or too late:** raise **For** if the appliance pauses during a cycle. Set **Power below** above the power it uses on standby.
+- **Change or remove:** find it with your other automations under **Settings > Automations & scenes**.
+
+To share one or read its YAML, see the [blueprints folder](../blueprints).
 
 ## Notifications from automations
 
@@ -45,6 +77,8 @@ data:
 | `color` | No | `blue`, `green`, `orange`, `red`, `purple` or `gray`. The icon color in the settings applies if left empty. |
 | `details` | No | Values, a list or longer text to read when the notification is opened. See [Details](#details). |
 | `camera` | No | A camera or image entity. Its picture is taken when the notification is sent. See [Details](#details). |
+| `graph` | No | A sensor with a number. Its history appears when the notification is opened. See [Graphs](#graphs). |
+| `graph_length` | No | How far back the graph goes, such as `"01:30:00"`. From 1 minute to 24 hours, and 24 hours if left empty. |
 | `urgent` | No | `true` gives the notification a red icon and shows it before others that are waiting. The one on screen stays until it leaves. Do not rely on it for smoke, carbon monoxide, security or medical alarms. |
 | `repeat` | No | `true` shows the notification again every minute for up to 30 minutes, until someone opens or closes it on an Apple TV. Always urgent. See [Repeat until dismissed](#repeat-until-dismissed). |
 | `apple_tv` | No | The name of one Apple TV, or a list of names. Every Apple TV shows the notification if left empty. See [Choose the Apple TV](#choose-the-apple-tv). |
@@ -110,7 +144,8 @@ The values decide the layout:
 | --- | --- |
 | One percentage and one to six other values | Ring, with the other values beside it. Tiles if the names are too long to fit. |
 | Percentages only, two or more | Bars, up to about eight |
-| Two to six values of any other mix | Tiles |
+| Three values of any other mix | First value larger, with the other two beside it |
+| Two, four, five or six values of any other mix | Tiles |
 | More values, or long names | List, in two columns if needed |
 | Sentences | Text, as large as fits |
 
@@ -191,6 +226,39 @@ actions:
           exported * 0.205) }}
 ```
 
+#### Graphs
+
+Choose a sensor under **Graph**, or use `graph` in YAML. The line covers the time before the notification, with up to five values from `details` beside it.
+
+<img src="images/details-graph.webp" width="720" alt="A Washer finished notification opened full screen on Apple TV: a graph of the power used, beside the time, energy and cost">
+
+For a washer, dryer or dishwasher, set up [Appliance finished](#ready-made-automations). This automation shows the last six hours of a freezer that is warming up:
+
+```yaml
+alias: Freezer temperature
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.freezer_temperature
+    above: 10
+    for: "00:15:00"
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: Freezer
+      message: >-
+        Now {{ states('sensor.freezer_temperature',
+        with_unit=True) }}
+      icon: mdi:fridge-alert
+      color: red
+      graph: sensor.freezer_temperature
+      graph_length: "06:00:00"
+```
+
+Replace `sensor.freezer_temperature` with your own sensor, and `10` with your limit in the sensor's unit.
+
+- **History:** comes from Home Assistant's [recorder](https://www.home-assistant.io/integrations/recorder/). A sensor left out of the recorder has no history to show.
+- **More than five values:** the notification shows its values without the graph.
+
 #### Values from your sensors
 
 The examples above are complete automations. In Home Assistant, go to **Settings > Automations & scenes** and create an automation. Open the three-dot menu, select **Edit in YAML** and paste one. Then replace the entity names, such as `car_battery`, with your own.
@@ -204,7 +272,7 @@ Remove any line you have no sensor for. More in the [Home Assistant guide to tem
 
 #### Low batteries
 
-Home Assistant can find the low batteries and write the list. This automation checks every day at 6 PM and lists each battery below 20%, lowest first. Nothing is sent when all batteries are above that level.
+To set this up without YAML, use **Low batteries** in [ready-made automations](#ready-made-automations). To write your own, start with this one. It checks every day at 6 PM and lists each battery below 20%, lowest first. Nothing is sent when all batteries are above that level.
 
 In Home Assistant, go to **Settings > Automations & scenes** and create an automation. Open the three-dot menu, select **Edit in YAML** and paste:
 
@@ -326,13 +394,34 @@ Each category has a switch in the [settings](#settings) after its first notifica
 - Notifications in a switched-off category still leave a copy in Notifications while **Keep a copy in Home Assistant** is on.
 - A switched-on category leaves the list after 90 days without a notification and returns with its next notification. A switched-off category stays.
 
+## Quiet hours
+
+Hold notifications overnight and read them together in the morning. New in version 1.4.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/quiet-hours-dark.png">
+  <img src="images/quiet-hours-light.png" width="420" alt="Quiet hours on the settings page: Hold notifications turned on, from 10 PM until 7 AM, then Show as a list">
+</picture>
+
+1. In the [settings](#settings), turn on **Hold notifications** under **Quiet hours**.
+2. Choose the times under **From** and **Until**.
+3. Under **When quiet hours end**, choose **Show as a list** or **Don't show**.
+
+<img src="images/quiet-hours-list.webp" width="720" alt="Five notifications from the night in one list, opened full screen on Apple TV: dryer, dishwasher, car, batteries and trash">
+
+- **Urgent notifications** still show, and so do those that repeat until dismissed.
+- **In the morning:** a few held notifications appear together. If there are too many to fit, the notification shows how many. Press the TV button on the remote to open the list, with up to ten on screen.
+- **Apple TV off at that time:** the list may not appear. Copies are in Home Assistant's Notifications while **Keep a copy in Home Assistant** is on.
+- **Up to 50** are held for each Virtual Doorbell, and kept if Home Assistant restarts.
+- **Camera pictures** are not held. Those notifications appear with their text only.
+
 ## Settings
 
 Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2ATV Notifications settings**. The preview follows each choice, and the next notification uses it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/settings-dark.jpg">
-  <img src="images/settings-light.jpg" alt="The settings page: a notification previewed on a television, beside the choices for text size, icon size, icon color, background and time">
+  <img src="images/settings-light.jpg" alt="The settings page: a notification previewed on a television, with ready-made automations, appearance, notification and quiet hours settings">
 </picture>
 
 | Setting | Choices |
@@ -347,6 +436,8 @@ Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2A
 | Show Home Assistant notifications | On or off |
 | Show failed sign-ins | On or off. Home Assistant's warnings about wrong sign-ins and blocked addresses, each shown once every 10 minutes at most. |
 | Keep a copy in Home Assistant | On or off. Copies of notifications from automations stay in Notifications until dismissed, and appear in HA2ATV. The newest 100 are kept. |
+| Hold notifications | On or off, with a start and end time. See [Quiet hours](#quiet-hours). |
+| When quiet hours end | Show as a list or Don't show |
 | Categories | A switch for each category your notifications have used |
 
 **Pair with Apple Home** is at the top of the page until HA2ATV Virtual Doorbell is in your Apple Home. After pairing, **Connection** at the bottom lists the ports it uses. See [separate networks and VLANs](#separate-networks-and-vlans).
@@ -364,7 +455,7 @@ To hide HA2ATV Virtual Doorbell in the Home app, touch and hold it, then tap **R
 - **One notification at a time.** A new notification waits until the one on screen has left. While someone reads one full screen, the next waits up to two minutes longer. Those that waited appear together, in a list of up to four.
 - **Other doorbells.** HA2ATV Notifications won't interfere with your existing doorbell integrations. HA2ATV Virtual Doorbell is a separate accessory in Apple Home, with its own notification settings. Your other doorbells keep their settings and automations.
 - **Waiting notifications.** Up to 20 can wait their turn. Any more do not appear on Apple TV. Those from automations still leave a copy in Notifications.
-- **Restarts.** Notifications still waiting when Home Assistant restarts appear once it is running again, if they are less than an hour old. Camera pictures are not kept, so those notifications appear with their text only.
+- **Restarts.** Notifications still waiting when Home Assistant restarts appear once it is running again, if they are less than an hour old. Camera pictures are not kept, so those notifications appear with their text only. If Home Assistant restarts in the few minutes after an appliance stops, Appliance finished sends no notification for that cycle.
 - **Long messages** are shortened after about 200 characters. Opened full screen, about 800 characters fit. The copy in Notifications has the full text, up to 10,000 characters. Links and pictures in it show as plain text.
 - **Emoji** are left out.
 - **Alphabets.** Latin, Greek and Cyrillic.
@@ -379,7 +470,7 @@ To hide HA2ATV Virtual Doorbell in the Home app, touch and hold it, then tap **R
 - **HomeKit Bridge:** one entry that offers that camera, and nothing else, to Apple Home on port 21100 or the next free port.
 - **Apple Home:** a doorbell camera called HA2ATV Virtual Doorbell.
 - **Activity:** each notification sent to Apple TV is listed in Home Assistant's Activity with its text, the time and which Virtual Doorbell showed it. Entries are kept as long as the rest of your history, 10 days by default. Anyone who can open Activity can read them.
-- **Storage:** Home Assistant's private `.storage` folder holds the picture of the notification on screen, notifications still waiting to be shown and the category switches.
+- **Storage:** Home Assistant's private `.storage` folder holds the picture of the notification on screen, notifications still waiting to be shown, those held during quiet hours and the category switches.
 - **Network:** notifications pass from Home Assistant to Apple Home on your network. Nothing is sent to Nomi Digital.
 
 It uses the HomeKit Bridge and FFmpeg integrations that come with Home Assistant.
@@ -460,6 +551,8 @@ Report a problem under [Issues](https://github.com/nomi-digital/ha2atv-notificat
 ## Update
 
 If you installed from the Marketplace or with the GitHub link, new versions appear under **Settings > Updates**. Restart Home Assistant after updating. If you copied the files yourself, replace the `ha2atv_notifications` folder with the new one and restart Home Assistant.
+
+Ready-made automations you have set up stay as they are after an update. To get the newest version of one, delete the automation. Then open **Settings > Automations & scenes > Blueprints**, delete its blueprint and select **Set up** again.
 
 ## Remove
 

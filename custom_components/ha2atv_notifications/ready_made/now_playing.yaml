@@ -78,14 +78,14 @@ actions:
     value_template: >-
       {{ (show == 'start' or song | string
           == trigger.to_state.attributes.get('media_title', '') | string)
-         and player == (expand(players) | selectattr('state', 'eq', 'playing')
+         and player == (expand(players) | selectattr('state', 'in', ['playing', 'buffering'])
            | selectattr('attributes.media_title', 'defined')
            | selectattr('attributes.media_title', 'eq', state_attr(player, 'media_title'))
            | map(attribute='entity_id') | sort | first | default(player)) }}
   # Films and shows say what they are, but music does not always.
   - condition: template
     value_template: >-
-      {{ is_state(player, 'playing') and song | string | trim != ''
+      {{ states(player) in ['playing', 'buffering'] and song | string | trim != ''
          and kind not in ['movie', 'tvshow', 'season', 'episode', 'video', 'channel',
                           'image', 'game', 'app'] }}
   - action: ha2atv_notifications.send

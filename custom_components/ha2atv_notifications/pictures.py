@@ -76,6 +76,8 @@ async def _async_download(hass: HomeAssistant, address: str) -> bytes:
 
 def small_picture(data: bytes) -> bytes:
     """Return a picture no larger than it ever shows."""
+    if len(data) > _MOST_BYTES:
+        raise ValueError("The picture is too large")
     with Picture.open(BytesIO(data)) as picture:
         if picture.width * picture.height > _MOST_PIXELS:
             raise ValueError(f"The picture is too large: {picture.size}")

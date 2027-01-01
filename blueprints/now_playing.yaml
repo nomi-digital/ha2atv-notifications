@@ -1,0 +1,112 @@
+blueprint:
+  name: "Now playing on Apple TV"
+  description: "Song, artist and album with the cover when music plays."
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    players:
+      name: "Music players"
+      description: "Such as Spotify, Sonos or Music Assistant"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: media_player
+    show:
+      name: "Show"
+      default: song
+      selector:
+        select:
+          options:
+            - value: song
+              label: "Every song"
+            - value: start
+              label: "Only when music starts"
+    apple_tv_section:
+      name: "Apple TV"
+      icon: mdi:television
+      collapsed: true
+      input:
+        apple_tv:
+          name: "Apple TV"
+          description: "Every Apple TV if left empty"
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: ha2atv_notifications
+                  model: Apple TV
+        only:
+          name: "Only while this is on"
+          description: "Such as the TV or an amplifier"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [media_player, remote, switch, input_boolean, binary_sensor]
+
+# A new song starts this again, so songs that are skipped do not show. Speakers that
+# play together show once.
+mode: restart
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    id: song
+    entity_id: !input players
+    attribute: media_title
+  - trigger: state
+    id: start
+    entity_id: !input players
+    from: ["off", standby, idle, "on"]
+    to: playing
+
+variables:
+  show: !input show
+  only: !input only
+  player: "{{ trigger.entity_id }}"
+
+conditions:
+  # Not what already played when Home Assistant started.
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.to_state is not none
+         and trigger.from_state.state not in ['unavailable', 'unknown']
+         and trigger.to_state.state in ['playing', 'buffering'] }}
+  - condition: template
+    value_template: "{{ show == 'song' or trigger.id == 'start' }}"
+  - condition: template
+    value_template: >-
+      {{ not only or states(only) not in
+         ['off', 'standby', 'unavailable', 'unknown'] }}
+
+actions:
+  # Players often report the artist and the cover a little later than the song.
+  - delay:
+      seconds: 4
+  - variables:
+      song: "{{ state_attr(player, 'media_title') or '' }}"
+      artist: >-
+        {{ state_attr(player, 'media_artist')
+           or state_attr(player, 'media_album_artist') or '' }}
+      album: "{{ state_attr(player, 'media_album_name') or '' }}"
+      kind: "{{ state_attr(player, 'media_content_type') or '' }}"
+  # Films and shows say what they are, but music does not always.
+  - condition: template
+    value_template: >-
+      {{ is_state(player, 'playing') and song | string | trim != ''
+         and kind not in ['movie', 'tvshow', 'season', 'episode', 'video', 'channel',
+                          'image', 'game', 'app'] }}
+  - action: ha2atv_notifications.send
+    data:
+      title: "{{ song }}"
+      message: >-
+        {{ [artist, album if album | string | lower != song | string | lower else '']
+           | map('string') | map('trim') | reject('eq', '') | unique | join('\n')
+           or state_attr(player, 'friendly_name') or player }}
+      icon: mdi:music
+      picture: "{{ player }}"
+      apple_tv: !input apple_tv

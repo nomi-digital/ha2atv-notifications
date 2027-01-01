@@ -4,6 +4,7 @@ from collections.abc import Callable, Hashable
 
 from .alert_queue import Alert
 from .const import MAX_WAITING, REPEAT_LIMIT_SECONDS, REPEAT_SECONDS
+from .emoji import split_emoji
 
 # Apple TV ends the video itself after about 30 seconds. One that ends sooner was
 # closed by a person. One that ends at once did not work.
@@ -21,6 +22,10 @@ def was_closed(seconds: float, report: bytes) -> bool:
         CLOSED_AFTER_SECONDS < seconds < CLOSED_BEFORE_SECONDS
         and b"progress=end" in report
     )
+
+
+def _name(title: str) -> str:
+    return split_emoji(title)[1].strip().casefold()
 
 
 class Repeats:
@@ -76,9 +81,9 @@ class Repeats:
         self._stopped(alert, closed)
 
     def stop_all(self, title: str | None = None) -> None:
-        """Stop every alert, or only those with this title."""
+        """Stop every alert, or only those with this title, with or without an emoji."""
         for alert in list(self._keys):
-            if title is None or (alert.title or "").casefold() == title.casefold():
+            if title is None or _name(alert.title or "") == _name(title):
                 self.stop(alert)
 
     def pause(self) -> None:

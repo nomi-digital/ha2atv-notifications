@@ -24,6 +24,7 @@ const READY = {
   car_charged: ["mdi:ev-station", "green"],
   left_open: ["mdi:fridge-alert", "red"],
   camera_picture: ["mdi:cctv", "blue"],
+  now_playing: ["mdi:music", "green"],
   reminder: ["mdi:clock-outline", "purple"],
 };
 const BLUEPRINTS = "/config/blueprint/dashboard";

@@ -125,6 +125,8 @@
     "left_open_note": "Vriezer, garage of raam. Herhaalt tot gesloten",
     "camera_picture": "Camerabeeld",
     "camera_picture_note": "Een beeld wanneer een camera iemand ziet",
+    "now_playing": "Speelt nu",
+    "now_playing_note": "Nummer en albumhoes van een muziekspeler",
     "reminder": "Herinnering",
     "reminder_note": "Je bericht, op de dagen en tijden die je kiest"
   },
@@ -151,7 +153,7 @@
         },
         "title": {
           "name": "Titel",
-          "description": "Korte kop naast het pictogram."
+          "description": "Korte kop naast het pictogram. Een emoji aan het begin wordt het pictogram."
         },
         "details": {
           "name": "Details",
@@ -160,6 +162,10 @@
         "camera": {
           "name": "Camera",
           "description": "Beeld van deze camera bij het versturen van de melding."
+        },
+        "picture": {
+          "name": "Afbeelding",
+          "description": "Vervangt het pictogram door de foto van een persoon, een albumhoes of een afbeelding."
         },
         "graph": {
           "name": "Grafiek",

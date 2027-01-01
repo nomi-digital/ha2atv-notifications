@@ -1,14 +1,16 @@
 """Draws alerts as a picture, in the manner of an Apple notification."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 import unicodedata
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .alert_queue import Alert
+from .emoji import PREFIX, emoji_picture
 from .mdi import icon_mask
 
 WIDTH, HEIGHT = 1280, 720
@@ -45,6 +47,8 @@ class Look:
     icon_color: str = "blue"
     fallback: str = "New notification"
     note: str = ""
+    # What shows in place of an icon, by the key that an alert has for it.
+    pictures: Mapping[str, Image.Image] = field(default_factory=dict)
 
 
 TEXT_SIZES: dict[str, dict[str, int]] = {
@@ -375,7 +379,21 @@ def _background(
 def _paste_icon(
     image: Image.Image, alert: Alert, left: int, top: int, size: int, look: Look
 ) -> None:
-    """Draw the chosen icon on a colored tile, or the HA2ATV logo if there is none."""
+    """Draw the picture or emoji of an alert, or its icon on a colored tile.
+
+    One without any of these gets the HA2ATV logo.
+    """
+    if (art := look.pictures.get(alert.art or "")) is not None:
+        # In a tall photo of a person, the face is above the middle.
+        square = ImageOps.fit(art, (size, size), centering=(0.5, 0.3))
+        image.paste(square, (left, top), _rounded((size, size), round(size * 0.225)))
+        return
+    if alert.icon and alert.icon.startswith(PREFIX):
+        emoji = emoji_picture(alert.icon.removeprefix(PREFIX), round(size * 0.98))
+        if emoji is not None:
+            corner = (left + (size - emoji.width) // 2, top + (size - emoji.height) // 2)
+            image.paste(emoji, corner, emoji)
+            return
     glyph = round(size * 0.76)
     mask = icon_mask(alert.icon, glyph) if alert.icon else None
     if mask is None:

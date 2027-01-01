@@ -206,5 +206,37 @@ class PagesTest(unittest.TestCase):
         self.assertEqual(tiles, [pages._TALL_TILE, pages._TILE, pages._TILE])
 
 
+class ArtTest(unittest.TestCase):
+    """Check pictures that show in place of an icon."""
+
+    def _draw(self, alert, art, **more):
+        with mock.patch.object(pages, "jpeg", side_effect=lambda image: image):
+            return pages.draw([alert], LOOK, "opened", art=art, **more)
+
+    def test_shows_in_both_places(self):
+        _, _, page = self._draw(Alert("Home", "Sam", art="a"), {"a": photo(800, 800)})
+        blue = page.getpixel((288, 292))
+        self.assertLess(max(abs(x - y) for x, y in zip(blue, (40, 90, 160))), 6)
+
+    def test_stays_above_the_words_of_apple_tv(self):
+        for shape in ((800, 800), (400, 800), (1600, 1000), (3000, 500)):
+            for text in ("Home", "A message that goes on for a while. " * 5):
+                with self.subTest(shape=shape, text=text[:9]):
+                    alert = Alert(text, "Sam", time="5:12", art="a", details=LIST)
+                    _, _, page = self._draw(alert, {"a": photo(*shape)})
+                    low = page.crop((0, page.height - 720 + 560, 1280, page.height))
+                    self.assertEqual(len(low.getcolors()), 1)
+
+    def test_long_details_get_the_whole_page(self):
+        look = render.Look(pictures={"a": Image.new("RGB", (9, 9))})
+        alert = Alert("Home", "Sam", art="a", details="Many words to read. " * 60)
+        self.assertIsNone(pages._art_page(alert, look, look.pictures["a"]))
+
+    def test_an_unreadable_picture_leaves_the_icon(self):
+        alert = Alert("Home", "Sam", art="a")
+        image, count, page = self._draw(alert, {"a": b"no picture"})
+        self.assertEqual(count, 1)
+        self.assertIsNotNone(page)
+
 if __name__ == "__main__":
     unittest.main()

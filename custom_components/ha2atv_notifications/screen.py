@@ -59,9 +59,16 @@ from .const import (
     SUBENTRY_APPLE_TV,
     TWELVE_HOUR_COUNTRIES,
 )
+from .emoji import PREFIX, split_emoji
 from .graph import Graph
 from .notifications import async_follow_notifications, async_keep_copy
 from .pages import draw
+from .pictures import (
+    async_entity_picture,
+    read_picture,
+    remove_pictures,
+    small_picture,
+)
 from .quiet import Held, is_quiet, together
 from .render import Look, make_look
 from .repeats import Repeats
@@ -71,6 +78,10 @@ from .words import DOOR_NOTE, words
 
 _LOGGER = logging.getLogger(__name__)
 
+URGENT_ICON = "mdi:alert"
+_ART_FOLDER = "pictures"
+_MOST_ART = 10  # As many as an opened list has room for.
+
 type AlertsConfigEntry = ConfigEntry[AlertScreen]
 
 
@@ -78,6 +89,11 @@ def storage_folder(hass: HomeAssistant, tv_id: str | None = None) -> Path:
     """Return where the picture is kept. It is not reachable from a browser."""
     folder = Path(hass.config.path(".storage", DOMAIN))
     return folder / tv_id if tv_id else folder
+
+
+def _art_folder(hass: HomeAssistant) -> Path:
+    """Return where pictures that show in place of an icon are kept."""
+    return storage_folder(hass) / _ART_FOLDER
 
 
 def waiting_store(
@@ -129,6 +145,7 @@ class Doorbell:
         details: Callable[[], str],
         graph: Callable[[Alert], Awaitable[Graph | None]],
         pictures: dict[str, asyncio.Task[bytes | None]],
+        art: Callable[[list[Alert]], Awaitable[dict[str, bytes]]],
         blocked: Callable[[], bool],
         freed: Callable[[], None],
         repeats: Repeats,
@@ -152,6 +169,7 @@ class Doorbell:
         self._details = details
         self._graph = graph
         self._pictures = pictures
+        self._art = art
         self._store = waiting_store(hass, self.tv_id)
         self._repeats = repeats
         # What this doorbell showed and will show again, and which of it was last.
@@ -333,6 +351,7 @@ class Doorbell:
         graph = None
         if alerts[0].graph and self._details() != DETAILS_OFF:
             graph = await self._graph(alerts[0])
+        art = await self._art(alerts)
         async with self._drawing:
             # A new alert may have come while this waited for its turn.
             if unless() or self.queue.stopped:
@@ -345,6 +364,7 @@ class Doorbell:
                 picture,
                 words(self.hass.config.language)["more"],
                 graph,
+                art,
             )
             small, large = await asyncio.gather(
                 self._async_make_clip(image),
@@ -405,6 +425,12 @@ class AlertScreen:
         self.repeats = Repeats(self._later, self._stopped_repeating)
         # Camera pictures of the alerts still to be shown, the oldest first.
         self._pictures: dict[str, asyncio.Task[bytes | None]] = {}
+        # Pictures in place of icons that are on their way, and alerts on their way to a
+        # doorbell, whose pictures must stay.
+        self._taking_art: dict[str, asyncio.Task[bytes | None]] = {}
+        self._sending: list[Alert] = []
+        self._art_keys: set[str] = set()
+        self._art_files = asyncio.Lock()
         self.main = Doorbell(
             hass,
             entry,
@@ -412,6 +438,7 @@ class AlertScreen:
             self._details,
             self._async_graph,
             self._pictures,
+            self._async_art,
             self._any_tv_busy,
             self._go_on,
             self.repeats,
@@ -424,6 +451,7 @@ class AlertScreen:
                 self._details,
                 self._async_graph,
                 self._pictures,
+                self._async_art,
                 self._main_busy,
                 self._go_on,
                 self.repeats,
@@ -459,6 +487,7 @@ class AlertScreen:
             await doorbell.async_start(first)
         self.categories.load(await self._categories_store.async_load() or {})
         self._held.load(await self._held_store.async_load() or [])
+        await self._async_remove_art()
         self.follow_quiet_hours()
 
         @callback
@@ -512,6 +541,7 @@ class AlertScreen:
         context: Context | None = None,
         tvs: Iterable[str] = (),
         camera: str | None = None,
+        picture: str | None = None,
         hold: bool = True,
     ) -> None:
         """Show an alert on every Apple TV, or only on those in `tvs`.
@@ -522,6 +552,8 @@ class AlertScreen:
         own, an alert has the one its automation has in Home Assistant.
 
         In quiet hours, one that is not urgent waits until they are over, if `hold`.
+
+        `picture` is an entity whose picture shows in place of the icon.
         """
         if keep_copy and self.entry.options.get(CONF_KEEP_COPY, True):
             text = "\n\n".join(part for part in (alert.message, alert.details) if part)
@@ -537,6 +569,7 @@ class AlertScreen:
             if not wanted:
                 return
         sent = dt_util.utcnow().timestamp()
+        alert = _with_icon(alert)
         alert = replace(
             alert,
             message=alert.message[:MAX_MESSAGE_LENGTH],
@@ -547,13 +580,17 @@ class AlertScreen:
         )
         chosen = [self.tvs[tv] for tv in dict.fromkeys(tvs)] or [self.main]
         if hold and not alert.urgent and self._quiet_now():
-            self._hold(alert, chosen)
+            if self._list_after:
+                self._hold(self._with_art(alert, picture), chosen)
             return
+        alert = self._with_art(alert, picture)
         if camera and self._details() != DETAILS_OFF:
             alert = replace(alert, picture=self._take_picture(camera))
         if alert.repeat:
             where = frozenset(doorbell.key for doorbell in chosen)
             self.repeats.add(alert, (alert.title, alert.message, where))
+        self._sending.append(alert)
+        left = len(chosen)
         # An automation that stops meanwhile must not leave the alert half shown.
         adding = [
             self.hass.async_create_task(doorbell.async_add(alert), f"{DOMAIN} add")
@@ -562,6 +599,10 @@ class AlertScreen:
 
         @callback
         def _added(task: asyncio.Task[None]) -> None:
+            nonlocal left
+            left -= 1
+            if not left:
+                self._sending.remove(alert)
             self._drop_pictures()
             # Nobody is left to hear of it if the automation stopped.
             if sending.cancelled() and not task.cancelled() and task.exception():
@@ -589,13 +630,12 @@ class AlertScreen:
 
     @callback
     def _hold(self, alert: Alert, doorbells: list[Doorbell]) -> None:
-        if not self._list_after:
-            return
         added = [self._held.add(doorbell.key, alert) for doorbell in doorbells]
         if any(added):
             self._held_store.async_delay_save(self._held.data, 1)
         if not all(added):
             _LOGGER.warning("Too many notifications in quiet hours, so some will not show")
+            self._drop_pictures()
 
     @callback
     def follow_quiet_hours(self) -> None:
@@ -632,12 +672,14 @@ class AlertScreen:
         # between shows them twice rather than never.
         self._held_store.async_delay_save(self._held.data, 5)
         if not self._list_after:
+            self._drop_pictures()
             return
         now = dt_util.utcnow().timestamp()
         words = self.words
         for doorbell in self.doorbells:
             if alerts := held.get(doorbell.key):
                 alert = together(alerts, words["quiet_hours"], words["held"], now)
+                self._sending.append(alert)
                 self._run(self._async_show_held(doorbell, alert))
 
     async def _async_show_held(self, doorbell: Doorbell, alert: Alert) -> None:
@@ -645,6 +687,9 @@ class AlertScreen:
             await doorbell.async_add(alert)
         except Exception:
             _LOGGER.exception("Could not show the notifications from quiet hours")
+        finally:
+            self._sending.remove(alert)
+            self._drop_pictures()
 
     async def _async_graph(self, alert: Alert) -> Graph | None:
         """Return the graph of an alert. Its words matter more, so they never wait long."""
@@ -676,9 +721,80 @@ class AlertScreen:
     @callback
     def _drop_pictures(self) -> None:
         """Forget the pictures of alerts that will not show, or not again."""
-        kept = {alert.picture for doorbell in self.doorbells for alert in doorbell.held}
+        held = [alert for doorbell in self.doorbells for alert in doorbell.held]
+        kept = {alert.picture for alert in (*held, *self._sending)}
         for key in self._pictures.keys() - kept:
             self._pictures.pop(key).cancel()
+        art = self._kept_art()
+        if gone := self._art_keys - art:
+            self._art_keys -= gone
+            for key in self._taking_art.keys() & gone:
+                self._taking_art.pop(key).cancel()
+            self._run(self._async_remove_art())
+
+    def _kept_art(self) -> set[str]:
+        """Return the keys of the pictures that will show in place of an icon."""
+        held = [alert for doorbell in self.doorbells for alert in doorbell.held]
+        every = (*held, *self._sending, *self._held.alerts)
+        return {
+            one.art for alert in every for one in (alert, *(alert.others or ())) if one.art
+        }
+
+    async def _async_remove_art(self) -> None:
+        """Remove the files of pictures that will not show."""
+        async with self._art_files:
+            self._art_keys |= (kept := self._kept_art())
+            await self.hass.async_add_executor_job(
+                remove_pictures, _art_folder(self.hass), kept
+            )
+
+    @callback
+    def _with_art(self, alert: Alert, entity_id: str | None) -> Alert:
+        """Return the alert with the picture of an entity, which is on its way."""
+        if not entity_id:
+            return alert
+        key = random_uuid_hex()
+        self._art_keys.add(key)
+        self._taking_art[key] = self.entry.async_create_background_task(
+            self.hass, self._async_take_art(key, entity_id), f"{DOMAIN} picture"
+        )
+        return replace(alert, art=key)
+
+    async def _async_take_art(self, key: str, entity_id: str) -> bytes | None:
+        try:
+            async with asyncio.timeout(CAMERA_TIMEOUT_SECONDS):
+                data = await async_entity_picture(self.hass, entity_id)
+            data = await self.hass.async_add_executor_job(small_picture, data)
+        except Exception as err:  # The words matter more.
+            _LOGGER.warning("No picture of %s: %r", entity_id, err)
+            return None
+        # Kept for after quiet hours and restarts, when it may no longer be there.
+        async with self._art_files:
+            if key in self._art_keys:
+                try:
+                    await self.hass.async_add_executor_job(
+                        _replace, _art_folder(self.hass) / key, data
+                    )
+                except OSError as err:
+                    _LOGGER.warning("Could not keep a picture: %r", err)
+        return data
+
+    async def _async_art(self, alerts: list[Alert]) -> dict[str, bytes]:
+        """Return the pictures that alerts about to show have in place of an icon."""
+        several = alerts[0].others or alerts
+        found = {}
+        for key in dict.fromkeys(alert.art for alert in several[:_MOST_ART] if alert.art):
+            data = None
+            if taking := self._taking_art.get(key):
+                await asyncio.wait({taking})  # This has a time limit of its own.
+                data = None if taking.cancelled() else taking.result()
+            else:
+                data = await self.hass.async_add_executor_job(
+                    read_picture, _art_folder(self.hass), key
+                )
+            if data:
+                found[key] = data
+        return found
 
     async def _async_take_picture(self, camera: str) -> bytes | None:
         try:
@@ -827,10 +943,29 @@ class AlertScreen:
         self.entry.async_create_background_task(self.hass, work, f"{DOMAIN} notification")
 
 
+def _with_icon(alert: Alert) -> Alert:
+    """Return the alert with the emoji it starts with as its icon, if it has no other."""
+    if not alert.icon:
+        emoji, rest = split_emoji(alert.title or alert.message)
+        if emoji and alert.title:
+            return replace(alert, icon=PREFIX + emoji, title=rest or None)
+        if emoji:
+            return replace(alert, icon=PREFIX + emoji, message=rest)
+        if alert.urgent:
+            return replace(alert, icon=URGENT_ICON)
+    return alert
+
+
 def kept_tvs(hass: HomeAssistant) -> list[str]:
     """Return the ids of the Apple TVs that have a stored picture."""
     folder = storage_folder(hass)
-    return [path.name for path in folder.iterdir() if path.is_dir()] if folder.is_dir() else []
+    if not folder.is_dir():
+        return []
+    return [
+        path.name
+        for path in folder.iterdir()
+        if path.is_dir() and path.name != _ART_FOLDER
+    ]
 
 
 def remove_files(hass: HomeAssistant, tv_id: str | None = None) -> None:

@@ -5,6 +5,7 @@
     "automation",
     "camera",
     "image",
+    "media_player",
     "recorder"
   ],
   "categories": [
@@ -34,5 +35,5 @@
   "issue_tracker": "https://github.com/nomi-digital/ha2atv-notifications/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.4.0"
+  "version": "1.5.0"
 }

@@ -27,6 +27,11 @@ class Held:
         """Return whether any are held."""
         return bool(self._held)
 
+    @property
+    def alerts(self) -> list[Alert]:
+        """Return every notification that is held."""
+        return [alert for _, alert in self._held]
+
     def add(self, doorbell: str, alert: Alert) -> bool:
         """Hold an alert, or return False if there are too many."""
         if sum(key == doorbell for key, _ in self._held) >= MAX_HELD:

@@ -10,6 +10,7 @@ NAMES = [
     "car_charged",
     "left_open",
     "camera_picture",
+    "now_playing",
     "reminder",
 ]
 _FOLDER = Path(__file__).parent / "ready_made"

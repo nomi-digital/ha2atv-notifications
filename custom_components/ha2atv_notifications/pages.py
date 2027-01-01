@@ -1,6 +1,7 @@
 """Draws what an alert shows when it is opened full screen."""
 
 from bisect import bisect_left
+from collections.abc import Mapping
 from dataclasses import replace
 from io import BytesIO
 import re
@@ -22,7 +23,9 @@ from .render import (
     _draw_lines,
     _font,
     _paste_icon,
+    _rounded,
     _shorten,
+    _splits_a_word,
     _wrap,
     clean,
     draw_alerts,
@@ -51,6 +54,11 @@ _MAX_CHARS = 2000
 _MOST_ON_PAGE = 1200  # A little over what fits in the smallest size.
 _MOST_LINES = 10  # In a long list of alerts.
 _BULLET = re.compile(r"[•\s]*(?:-\s*(?!\d))?")  # But not the minus of a number.
+# For a picture in place of an icon, large beside the words.
+_ART = 448
+_ART_TOP = 68
+_ART_APART = 56
+_ART_TITLE, _ART_MESSAGE, _ART_SMALL = 72, 52, 40
 _LIGHT = (235, 235, 240)
 _WHITE = (255, 255, 255)
 
@@ -62,13 +70,17 @@ def draw(
     picture: bytes | None = None,
     more: str = "",
     graph: Graph | None = None,
+    art: Mapping[str, bytes] | None = None,
 ) -> tuple[bytes, int, bytes | None]:
     """Draw as many alerts as fit, and the page they open to.
 
     `picture` is the camera picture of the first alert. An alert with more to see
     shows by itself, so that opening it is clear. `more` says that there is more.
-    `graph` is what the sensor of the first alert did.
+    `graph` is what the sensor of the first alert did. `art` has the pictures that
+    show in place of icons.
     """
+    if art:
+        look = replace(look, pictures=_opened(art, look))
     if alerts[0].others:
         return _draw_held(alerts[0], look, more)
     if details == DETAILS_OFF:
@@ -96,6 +108,20 @@ def draw(
     page = _list_page(alerts[:count], look) if count > 1 else _page(first, look, picture, graph)
     with Image.open(BytesIO(image)) as card:
         return image, count, jpeg(_in_shape(page, card.height, look))
+
+
+def _opened(art: Mapping[str, bytes], look: Look) -> dict[str, Image.Image]:
+    """Return the pictures that can be read, on the background if they are see-through."""
+    found = {}
+    for key, data in art.items():
+        try:
+            with Image.open(BytesIO(data)) as picture:
+                whole = picture.convert("RGBA")
+        except (OSError, ValueError):
+            continue
+        under = Image.new("RGBA", whole.size, look.background)
+        found[key] = Image.alpha_composite(under, whole).convert("RGB")
+    return found
 
 
 def _by_itself(alert: Alert) -> bool:
@@ -243,6 +269,9 @@ def _page(
 ) -> Image.Image:
     if picture:
         return _camera_page(alert, look, picture)
+    if (art := look.pictures.get(alert.art or "")) is not None and not graph:
+        if (page := _art_page(alert, look, art)) is not None:
+            return page
     image = Image.new("RGB", (WIDTH, HEIGHT), look.background)
     draw = ImageDraw.Draw(image)
     title = clean(alert.title or "").replace("\n", " ")
@@ -291,6 +320,53 @@ def _page(
     else:
         largest = _LARGEST_TEXT if details else _LARGEST_ALONE
         _draw_text(draw, details or message or look.fallback, top, look, largest)
+    return image
+
+
+def _art_page(alert: Alert, look: Look, art: Image.Image) -> Image.Image | None:
+    """Draw a large picture with the words beside it, or return None if they need more."""
+    if not 0.5 <= art.width / art.height <= 1.6:
+        art = ImageOps.fit(art, (_ART, _ART), centering=(0.5, 0.3))
+    art = ImageOps.contain(art, (_ART, _ART), Image.Resampling.LANCZOS)
+    image = Image.new("RGB", (WIDTH, HEIGHT), look.background)
+    up = _ART_TOP + (_ART - art.height) // 2
+    image.paste(art, (_LEFT, up), _rounded(art.size, 48))
+    left = _LEFT + art.width + _ART_APART
+    width = _RIGHT - left
+    title = clean(alert.title or "").replace("\n", " ")
+    message = clean(alert.message, _MAX_CHARS)
+    details = clean(alert.details or "", _MAX_CHARS)
+    if not title and not message and not details:
+        message = look.fallback
+    for scale in (1, 0.9, 0.8, 0.7):
+        # A space comes before each part but the first.
+        parts = [
+            (text, _font(path, round(size * scale)), fill, space)
+            for text, path, size, fill, space in (
+                (title, _SEMIBOLD, _ART_TITLE, look.title, 0),
+                (message, _MEDIUM, _ART_MESSAGE, look.message, 12),
+                (details, _MEDIUM, _ART_SMALL, look.message, 24),
+                (alert.time, _MEDIUM, _ART_SMALL, look.time, 20),
+            )
+            if text
+        ]
+        if any(_splits_a_word(text, font, width) for text, font, *_ in parts):
+            continue
+        blocks = [
+            (_wrap(text, font, width), font, fill, space if index else 0)
+            for index, (text, font, fill, space) in enumerate(parts)
+        ]
+        tall = sum(len(lines) * font.size * _LINE + space for lines, font, _, space in blocks)
+        if tall <= _BOTTOM - _TOP:
+            break
+    else:
+        return None
+    draw = ImageDraw.Draw(image)
+    y = _ART_TOP + (_ART - tall) / 2
+    for lines, font, fill, space in blocks:
+        block = len(lines) * font.size * _LINE
+        _draw_lines(draw, lines, font, left, y + space + block / 2, fill)
+        y += space + block
     return image
 
 

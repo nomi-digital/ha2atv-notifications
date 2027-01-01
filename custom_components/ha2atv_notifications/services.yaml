@@ -24,6 +24,14 @@ send:
           domain:
             - camera
             - image
+    picture:
+      example: person.sam
+      selector:
+        entity:
+          domain:
+            - person
+            - media_player
+            - image
     graph:
       example: sensor.washer_power
       selector:

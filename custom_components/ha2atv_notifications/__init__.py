@@ -63,9 +63,9 @@ ATTR_URGENT = "urgent"
 ATTR_REPEAT = "repeat"
 ATTR_DETAILS = "details"
 ATTR_CAMERA = "camera"
+ATTR_PICTURE = "picture"
 ATTR_GRAPH = "graph"
 ATTR_GRAPH_LENGTH = "graph_length"
-URGENT_ICON = "mdi:alert"
 URGENT_COLOR = "red"
 SHORTEST_GRAPH = timedelta(minutes=1)
 LONGEST_GRAPH = timedelta(days=1)
@@ -81,6 +81,9 @@ SEND_SCHEMA = probatio.Schema(
         probatio.Optional(ATTR_REPEAT, default=False): cv.boolean,
         probatio.Optional(ATTR_DETAILS): cv.string,
         probatio.Optional(ATTR_CAMERA): cv.entity_domain(["camera", "image"]),
+        probatio.Optional(ATTR_PICTURE): cv.entity_domain(
+            ["image", "media_player", "person"]
+        ),
         probatio.Optional(ATTR_GRAPH): cv.entity_domain("sensor"),
         probatio.Optional(ATTR_GRAPH_LENGTH, default=LONGEST_GRAPH): probatio.All(
             cv.time_period, probatio.Clamp(min=SHORTEST_GRAPH, max=LONGEST_GRAPH)
@@ -97,8 +100,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         repeat = call.data[ATTR_REPEAT]
         urgent = call.data[ATTR_URGENT] or repeat  # Only urgent ones repeat.
         camera = call.data.get(ATTR_CAMERA)
+        picture = call.data.get(ATTR_PICTURE)
         graph = call.data.get(ATTR_GRAPH)
-        await _async_check_may_see(hass, call, camera, graph)
+        await _async_check_may_see(hass, call, camera, picture, graph)
         now = dt_util.utcnow()
         entries: list[AlertsConfigEntry] = hass.config_entries.async_entries(DOMAIN)
         for entry in entries:
@@ -107,7 +111,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     Alert(
                         call.data[ATTR_MESSAGE],
                         call.data.get(ATTR_TITLE),
-                        call.data.get(CONF_ICON) or (URGENT_ICON if urgent else None),
+                        call.data.get(CONF_ICON),
                         color=URGENT_COLOR if urgent else call.data.get(ATTR_COLOR),
                         urgent=urgent,
                         repeat=repeat,
@@ -120,6 +124,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     context=call.context,
                     tvs=_chosen_tvs(hass, entry, call.data.get(ATTR_APPLE_TV, [])),
                     camera=camera,
+                    picture=picture,
                 )
                 return
         raise ServiceValidationError(
@@ -144,7 +149,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def _async_check_may_see(
     hass: HomeAssistant, call: ServiceCall, *entity_ids: str | None
 ) -> None:
-    """Refuse a camera or sensor that the person who runs the action may not see."""
+    """Refuse an entity that the person who runs the action may not see."""
     wanted = [entity_id for entity_id in entity_ids if entity_id]
     if not wanted or call.context.user_id is None:
         return

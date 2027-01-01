@@ -12,6 +12,7 @@ sys.modules["alerts_under_test"] = _package
 
 alert_queue = importlib.import_module("alerts_under_test.alert_queue")
 categories = importlib.import_module("alerts_under_test.categories")
+emoji = importlib.import_module("alerts_under_test.emoji")
 figures = importlib.import_module("alerts_under_test.figures")
 graph = importlib.import_module("alerts_under_test.graph")
 pages = importlib.import_module("alerts_under_test.pages")
@@ -19,6 +20,7 @@ plain_text = importlib.import_module("alerts_under_test.plain_text")
 quiet = importlib.import_module("alerts_under_test.quiet")
 ready_made = importlib.import_module("alerts_under_test.ready_made")
 render = importlib.import_module("alerts_under_test.render")
+repeats = importlib.import_module("alerts_under_test.repeats")
 words = importlib.import_module("alerts_under_test.words")
 Alert = alert_queue.Alert
 AlertQueue = alert_queue.AlertQueue

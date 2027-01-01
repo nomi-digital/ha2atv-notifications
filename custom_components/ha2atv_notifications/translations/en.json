@@ -125,6 +125,8 @@
     "left_open_note": "Freezer, garage or window. Repeats until closed",
     "camera_picture": "Camera picture",
     "camera_picture_note": "A picture when a camera sees someone",
+    "now_playing": "Now playing",
+    "now_playing_note": "Song and album art from a music player",
     "reminder": "Reminder",
     "reminder_note": "Your message, on the days and times you choose"
   },
@@ -151,7 +153,7 @@
         },
         "title": {
           "name": "Title",
-          "description": "Short heading beside the icon."
+          "description": "Short heading beside the icon. An emoji at the start becomes the icon."
         },
         "details": {
           "name": "Details",
@@ -160,6 +162,10 @@
         "camera": {
           "name": "Camera",
           "description": "Picture from this camera when the notification is sent."
+        },
+        "picture": {
+          "name": "Picture",
+          "description": "Replaces the icon with a person's photo, album art or an image."
         },
         "graph": {
           "name": "Graph",

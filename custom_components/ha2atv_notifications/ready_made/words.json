@@ -83,7 +83,14 @@
   "thu": "Thursday",
   "fri": "Friday",
   "sat": "Saturday",
-  "sun": "Sunday"
+  "sun": "Sunday",
+  "playing": "Now playing on Apple TV",
+  "playing_about": "Song, artist and album with the cover when music plays.",
+  "players": "Music players",
+  "players_note": "Such as Spotify, Sonos or Music Assistant",
+  "show": "Show",
+  "every_song": "Every song",
+  "music_starts": "Only when music starts"
  },
  "de": {
   "appliance": "Gerät fertig auf Apple TV",
@@ -169,7 +176,14 @@
   "thu": "Donnerstag",
   "fri": "Freitag",
   "sat": "Samstag",
-  "sun": "Sonntag"
+  "sun": "Sonntag",
+  "playing": "Aktuelle Wiedergabe auf Apple TV",
+  "playing_about": "Titel, Interpret und Album mit Cover, wenn Musik läuft.",
+  "players": "Musikplayer",
+  "players_note": "Zum Beispiel Spotify, Sonos oder Music Assistant",
+  "show": "Anzeigen",
+  "every_song": "Jeder Titel",
+  "music_starts": "Nur beim Start der Musik"
  },
  "es": {
   "appliance": "Electrodoméstico terminado en el Apple TV",
@@ -255,7 +269,14 @@
   "thu": "Jueves",
   "fri": "Viernes",
   "sat": "Sábado",
-  "sun": "Domingo"
+  "sun": "Domingo",
+  "playing": "En reproducción en el Apple TV",
+  "playing_about": "Canción, artista y álbum con la carátula cuando suena música.",
+  "players": "Reproductores de música",
+  "players_note": "Por ejemplo, Spotify, Sonos o Music Assistant",
+  "show": "Mostrar",
+  "every_song": "Cada canción",
+  "music_starts": "Solo cuando empieza la música"
  },
  "fr": {
   "appliance": "Appareil terminé sur l’Apple TV",
@@ -341,7 +362,14 @@
   "thu": "Jeudi",
   "fri": "Vendredi",
   "sat": "Samedi",
-  "sun": "Dimanche"
+  "sun": "Dimanche",
+  "playing": "À l’écoute sur l’Apple TV",
+  "playing_about": "Titre, artiste et album avec la pochette pendant la lecture de musique.",
+  "players": "Lecteurs de musique",
+  "players_note": "Par exemple, Spotify, Sonos ou Music Assistant",
+  "show": "Afficher",
+  "every_song": "Chaque morceau",
+  "music_starts": "Uniquement au début de la musique"
  },
  "nl": {
   "appliance": "Apparaat klaar op Apple TV",
@@ -427,6 +455,13 @@
   "thu": "Donderdag",
   "fri": "Vrijdag",
   "sat": "Zaterdag",
-  "sun": "Zondag"
+  "sun": "Zondag",
+  "playing": "Speelt nu op Apple TV",
+  "playing_about": "Nummer, artiest en album met de hoes wanneer er muziek speelt.",
+  "players": "Muziekspelers",
+  "players_note": "Bijvoorbeeld Spotify, Sonos of Music Assistant",
+  "show": "Tonen",
+  "every_song": "Elk nummer",
+  "music_starts": "Alleen als de muziek start"
  }
 }

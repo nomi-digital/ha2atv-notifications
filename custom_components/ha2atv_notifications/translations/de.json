@@ -125,6 +125,8 @@
     "left_open_note": "Gefrierschrank, Garage oder Fenster. Wiederholt, bis geschlossen",
     "camera_picture": "Kamerabild",
     "camera_picture_note": "Ein Bild, wenn eine Kamera jemanden sieht",
+    "now_playing": "Aktuelle Wiedergabe",
+    "now_playing_note": "Titel und Albumcover von einem Musikplayer",
     "reminder": "Erinnerung",
     "reminder_note": "Deine Nachricht an den Tagen und Uhrzeiten deiner Wahl"
   },
@@ -151,7 +153,7 @@
         },
         "title": {
           "name": "Titel",
-          "description": "Kurze Überschrift neben dem Symbol."
+          "description": "Kurze Überschrift neben dem Symbol. Ein Emoji am Anfang wird zum Symbol."
         },
         "details": {
           "name": "Details",
@@ -160,6 +162,10 @@
         "camera": {
           "name": "Kamera",
           "description": "Bild dieser Kamera beim Senden der Benachrichtigung."
+        },
+        "picture": {
+          "name": "Bild",
+          "description": "Ersetzt das Symbol durch das Foto einer Person, ein Albumcover oder ein Bild."
         },
         "graph": {
           "name": "Diagramm",

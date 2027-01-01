@@ -16,7 +16,7 @@ class Alert:
 
     message: str
     title: str | None = None
-    icon: str | None = None
+    icon: str | None = None  # Such as mdi:fan, or emoji: and an emoji.
     time: str | None = None
     color: str | None = None
     urgent: bool = False  # Goes ahead of those that are not.
@@ -24,6 +24,7 @@ class Alert:
     repeat: bool = False  # Shows again until someone closes it.
     details: str | None = None  # More to read when it is opened.
     picture: str | None = None  # The key of a camera picture kept with it.
+    art: str | None = None  # The key of a picture to show in place of the icon.
     graph: str | None = None  # The id of a sensor to draw when it is opened.
     graph_from: float = 0  # In seconds since 1970, like `sent`.
     graph_to: float = 0

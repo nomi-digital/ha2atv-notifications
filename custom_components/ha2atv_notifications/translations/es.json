@@ -125,6 +125,8 @@
     "left_open_note": "Congelador, garaje o ventana. Se repite hasta que se cierre",
     "camera_picture": "Imagen de la cámara",
     "camera_picture_note": "Una imagen cuando una cámara ve a alguien",
+    "now_playing": "En reproducción",
+    "now_playing_note": "Canción y carátula de un reproductor de música",
     "reminder": "Recordatorio",
     "reminder_note": "Tu mensaje, los días y a las horas que elijas"
   },
@@ -151,7 +153,7 @@
         },
         "title": {
           "name": "Título",
-          "description": "Encabezado corto junto al icono."
+          "description": "Encabezado corto junto al icono. Un emoji al principio se convierte en el icono."
         },
         "details": {
           "name": "Detalles",
@@ -160,6 +162,10 @@
         "camera": {
           "name": "Cámara",
           "description": "Imagen de esta cámara al enviar la notificación."
+        },
+        "picture": {
+          "name": "Imagen",
+          "description": "Sustituye el icono por la foto de una persona, la carátula de un álbum o una imagen."
         },
         "graph": {
           "name": "Gráfico",

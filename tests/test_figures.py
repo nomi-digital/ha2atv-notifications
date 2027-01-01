@@ -95,6 +95,8 @@ class FiguresTest(unittest.TestCase):
         self.assertEqual(figures._color(low, [], "Hall", 8, LOOK), colors["red"])
         self.assertEqual(figures._color(low, [], "Hall", 15, LOOK), colors["orange"])
         self.assertEqual(figures._color(low, [], "Hall", 80, LOOK), colors["green"])
+        named = [("Hall", "7%"), ("Outside temperature battery", "12%")]
+        self.assertEqual(figures._color(low, named, "Hall", 7, LOOK), colors["red"])
         mixed = [("Battery", "80%"), ("Humidity", "8%")]
         self.assertEqual(
             figures._color(low, mixed, "Humidity", 8, LOOK), colors["purple"]

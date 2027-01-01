@@ -42,6 +42,10 @@ _VALUE = re.compile(
 _PERCENTAGE = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s?%")
 # A low battery is red or orange. For other percentages, low can be good.
 _BATTERY = re.compile("batter|akku|bater|accu(?!r)", re.IGNORECASE)
+_ONLY_BATTERY = re.compile(
+    r"((nivel|niveau) de (la )?)?(batter|akku|bater|accu(?!r))\w*( level)?",
+    re.IGNORECASE,
+)
 
 
 def draw_figures(
@@ -98,8 +102,8 @@ def _of_battery(text: str) -> bool:
 
 
 def _color(alert: Alert, rows: Rows, name: str, part: float, look: Look) -> Color:
-    # The icon says that all are batteries, unless the names tell them apart.
-    apart = any(_of_battery(one) for one, _ in rows)
+    # The icon says that all are batteries, unless one is simply called "Battery".
+    apart = any(_ONLY_BATTERY.fullmatch(one.strip()) for one, _ in rows)
     if _of_battery(name if apart else alert.icon or ""):
         if part < 20:
             return TILE_COLORS["red" if part < 10 else "orange"]

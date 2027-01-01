@@ -90,15 +90,13 @@ actions:
       apple_tv: !input apple_tv
   - condition: template
     value_template: "{{ repeat }}"
-  # Notifications repeat for up to 30 minutes.
-  - wait_template: "{{ states(sensor) not in ['on', 'open'] }}"
+  # Notifications repeat for up to 30 minutes. Others with the same name share them.
+  - wait_template: >-
+      {{ name | lower not in expand(sensors)
+         | selectattr('state', 'in', ['on', 'open'])
+         | map(attribute='name') | map('lower') | list }}
     timeout:
       minutes: 31
-  # Another one with the same name may still be open.
-  - condition: template
-    value_template: >-
-      {{ expand(sensors) | selectattr('name', 'eq', name)
-         | selectattr('state', 'in', ['on', 'open']) | list | count == 0 }}
   - action: ha2atv_notifications.stop_repeating
     data:
       title: "{{ name }}"

@@ -7,7 +7,7 @@ from unittest import mock
 
 from PIL import Image
 
-from support import Alert, pages, render, words
+from support import Alert, pages, render, sheet, words
 
 LOOK = render.Look(note="Message from Home Assistant.")
 LIST = "Hall: 8%\nBathroom: 12%\nLiving room: 15%"
@@ -130,6 +130,7 @@ class PagesTest(unittest.TestCase):
                     page = pages._list_page(alerts, LOOK)
                 else:
                     page = pages._page(alerts[0], LOOK, None)
+                page = page.image
                 below = page.crop((0, pages._BOTTOM + 4, page.width, page.height))
                 self.assertEqual(len(below.getcolors()), 1)
 
@@ -137,7 +138,7 @@ class PagesTest(unittest.TestCase):
         """Look for words close to the lines, which start under the words."""
         for count in (2, 3, 4):
             with self.subTest(count):
-                page = pages._list_page([Alert("Ready", "Car", time="7:30")] * count, LOOK)
+                page = pages._list_page([Alert("Ready", "Car", time="7:30")] * count, LOOK).image
                 row = (pages._BOTTOM - pages._TOP) / count
                 for index in range(1, count):
                     line = round(pages._TOP + index * row)
@@ -197,13 +198,13 @@ class PagesTest(unittest.TestCase):
         self.assertTrue(self.drawn("il.i,l;i " * 300)[-1].endswith("…"))
 
     def test_only_a_short_message_goes_under_the_title(self):
-        tiles, real = [], pages._paste_icon
-        pages._paste_icon = lambda *a: tiles.append(a[4])
+        tiles, real = [], sheet.Sheet.icon
+        sheet.Sheet.icon = lambda *a: tiles.append(a[4])
         try:
             for message in ("Done", "", "A long message that goes on " * 4):
                 self.drawn("a: on\nb: off", message)
         finally:
-            pages._paste_icon = real
+            sheet.Sheet.icon = real
         self.assertEqual(tiles, [pages._TALL_TILE, pages._TILE, pages._TILE])
 
 

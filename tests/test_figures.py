@@ -5,7 +5,7 @@ from unittest import mock
 
 from PIL import Image, ImageChops
 
-from support import Alert, figures, pages, render
+from support import Alert, figures, pages, render, sheet
 
 LOOK = render.make_look()
 BOX = (64, 240, 1216, 572)
@@ -13,7 +13,7 @@ BOX = (64, 240, 1216, 572)
 
 def shape(details, **extra):
     """Return what draws the details, and check that nothing leaves the box."""
-    image = Image.new("RGB", (1280, 720), LOOK.background)
+    page = sheet.Sheet(LOOK)
     alert = Alert("Message", details=details, **extra)
     drawn = []
     names = ("_draw_ring", "_draw_bars", "_draw_tiles", "_draw_first_large")
@@ -28,7 +28,8 @@ def shape(details, **extra):
         return run
 
     with mock.patch.multiple(figures, **{name: watch(name) for name in names}):
-        figures.draw_figures(image, alert, pages.as_list(details), BOX, LOOK)
+        figures.draw_figures(page, alert, pages.as_list(details), BOX, LOOK)
+    image = page.image
     background = Image.new("RGB", image.size, LOOK.background)
     if used := ImageChops.difference(image, background).getbbox():
         assert used[0] >= BOX[0] - 4 and used[2] <= BOX[2] + 4, used

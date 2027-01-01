@@ -75,6 +75,7 @@ from .quiet import Held, is_quiet, together
 from .render import Look, make_look
 from .repeats import Repeats
 from .sensor_history import async_graph, clock_time
+from .sharpness import Sharpness
 from .video_watch import Clip, VideoWatch
 from .words import DOOR_NOTE, words
 
@@ -168,6 +169,7 @@ class Doorbell:
         self._picture = folder / "alert.jpg"
         self._drawing = asyncio.Lock()
         self._look = look
+        self._sharpness = Sharpness()
         self._details = details
         self._graph = graph
         self._pictures = pictures
@@ -354,7 +356,8 @@ class Doorbell:
         if alerts[0].graph and self._details() != DETAILS_OFF:
             graph = await self._graph(alerts[0])
         art = await self._art(alerts)
-        live = None if picture else self._live(alerts[0], graph, art)
+        look = replace(self._look(), sharp=self._sharpness.now)
+        live = None if picture else self._live(alerts[0], look, graph, art)
         async with self._drawing:
             # A new alert may have come while this waited for its turn.
             if unless() or self.queue.stopped:
@@ -362,7 +365,7 @@ class Doorbell:
             image, shown, page = await self.hass.async_add_executor_job(
                 draw,
                 alerts,
-                self._look(),
+                look,
                 self._details(),
                 picture,
                 words(self.hass.config.language)["more"],
@@ -375,7 +378,7 @@ class Doorbell:
                 page = await live.async_page(page)
             small, large = await asyncio.gather(
                 self._async_make_clip(image),
-                self._async_make_clip(page) if page else asyncio.sleep(0),
+                self._async_make_page(page) if page else asyncio.sleep(0),
             )
             # It may have been stopped while its video was made.
             if unless() or self.queue.stopped:
@@ -388,13 +391,12 @@ class Doorbell:
         return shown
 
     def _live(
-        self, alert: Alert, graph: Graph | None, art: dict[str, bytes]
+        self, alert: Alert, look: Look, graph: Graph | None, art: dict[str, bytes]
     ) -> Live | None:
         """Return what keeps the opened notification up to date, if anything can."""
         if self._details() == DETAILS_OFF:
             alert = replace(alert, details=None, graph=None)
-        look = self._look()
-        common = (self._async_make_clip, self._run)
+        common = (self._async_make_page, self._run)
         if alert.player and not graph and not alert.details:
             return Playing(self.hass, look, *common, alert.player)
         if graph or alert.live_open or (alert.live and alert.details):
@@ -402,6 +404,13 @@ class Doorbell:
                 self.hass, look, *common, alert, graph, self._graph, art
             )
         return None
+
+    async def _async_make_page(self, page: bytes) -> bytes | None:
+        """Turn a page into one second of video, and note how long that took."""
+        start = self.hass.loop.time()
+        video = await self._async_make_clip(page)
+        self._sharpness.took(self.hass.loop.time() - start)
+        return video
 
     async def _async_make_clip(self, image: bytes) -> bytes | None:
         """Turn a picture into one second of video for the live view.

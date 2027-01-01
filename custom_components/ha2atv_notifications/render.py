@@ -47,6 +47,8 @@ class Look:
     icon_color: str = "blue"
     fallback: str = "New notification"
     note: str = ""
+    # Pixels for each point of the full-screen page.
+    sharp: float = 1
     # What shows in place of an icon, by the key that an alert has for it.
     pictures: Mapping[str, Image.Image] = field(default_factory=dict)
 
@@ -146,7 +148,7 @@ _NOTE_TALL = 160  # Leaves as much space above Apple's badge as below it.
 
 
 @lru_cache(maxsize=256)
-def _font(path: str, size: int) -> ImageFont.FreeTypeFont:
+def _font(path: str, size: float) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(path, size)
 
 

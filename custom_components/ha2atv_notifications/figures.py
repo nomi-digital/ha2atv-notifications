@@ -14,9 +14,9 @@ from .render import (
     Color,
     Look,
     _font,
-    _rounded,
     _shorten,
 )
+from .sheet import Sheet
 
 type Box = tuple[int, int, int, int]
 type Rows = list[tuple[str, str]]
@@ -49,7 +49,7 @@ _ONLY_BATTERY = re.compile(
 
 
 def draw_figures(
-    image: Image.Image, alert: Alert, rows: Rows, box: Box, look: Look
+    image: Sheet, alert: Alert, rows: Rows, box: Box, look: Look
 ) -> bool:
     """Draw the values in `box`, or return False if a plain list suits them better."""
     rows = [(name, _rounded_off(value)) for name, value in rows]
@@ -111,16 +111,11 @@ def _color(alert: Alert, rows: Rows, name: str, part: float, look: Look) -> Colo
     return TILE_COLORS[alert.color or look.icon_color]
 
 
-def _panel(image: Image.Image, box: Box, radius: int, fill: Color) -> None:
-    size = (box[2] - box[0], box[3] - box[1])
-    image.paste(fill, box, _rounded(size, radius))
-
-
 def _name(
-    image: Image.Image, text: str, left: float, middle: float, look: Look
+    image: Sheet, text: str, left: float, middle: float, look: Look
 ) -> None:
     baseline = middle + _NAME * _CAPITALS
-    ImageDraw.Draw(image).text(
+    image.text(
         (left, baseline), text, font=_font(_MEDIUM, _NAME), fill=look.time, anchor="ls"
     )
 
@@ -137,16 +132,15 @@ def _spaced(value: str, size: int) -> tuple[str, str, float, float]:
 
 
 def _draw_value(
-    image: Image.Image, value: str, left: float, baseline: float, size: int, look: Look
+    image: Sheet, value: str, left: float, baseline: float, size: int, look: Look
 ) -> None:
-    draw = ImageDraw.Draw(image)
     number, unit, after, _ = _spaced(value, size)
     font = _font(_SEMIBOLD, size)
-    draw.text((left, baseline), number, font=font, fill=look.title, anchor="ls")
+    image.text((left, baseline), number, font=font, fill=look.title, anchor="ls")
     if unit:
         font = _font(_MEDIUM, round(size * _UNIT))
         spot = (left + after, baseline)
-        draw.text(spot, unit, font=font, fill=look.time, anchor="ls")
+        image.text(spot, unit, font=font, fill=look.time, anchor="ls")
 
 
 def _size(rows: Rows, largest: int, width: float) -> int | None:
@@ -160,7 +154,7 @@ def _size(rows: Rows, largest: int, width: float) -> int | None:
     return None
 
 
-def _draw_tiles(image: Image.Image, rows: Rows, box: Box, look: Look) -> bool:
+def _draw_tiles(image: Sheet, rows: Rows, box: Box, look: Look) -> bool:
     if len(rows) > MOST:
         return False
     if len(rows) == 3 and _draw_first_large(image, rows, box, look):
@@ -176,14 +170,14 @@ def _draw_tiles(image: Image.Image, rows: Rows, box: Box, look: Look) -> bool:
         wide = (right - left - _GAP * (len(line) - 1)) // len(line)
         for index, (name, value) in enumerate(line):
             start = left + index * (wide + _GAP)
-            _panel(image, (start, top, start + wide, top + tall), 28, _mix(look, 0.07))
+            image.panel((start, top, start + wide, top + tall), 28, _mix(look, 0.07))
             _name(image, name, start + 28, top + 44, look)
             _draw_value(image, value, start + 28, top + tall - 30, size, look)
         top += tall + _GAP
     return True
 
 
-def _draw_first_large(image: Image.Image, rows: Rows, box: Box, look: Look) -> bool:
+def _draw_first_large(image: Sheet, rows: Rows, box: Box, look: Look) -> bool:
     """Draw the first of three values large, with the other two beside it."""
     left, top, right, bottom = box
     wide = round((right - left - _GAP) * 0.58)
@@ -195,21 +189,21 @@ def _draw_first_large(image: Image.Image, rows: Rows, box: Box, look: Look) -> b
     if not first or not size or first < size:
         return False
     fill = _mix(look, 0.07)
-    _panel(image, (left, top, left + wide, bottom), 28, fill)
+    image.panel((left, top, left + wide, bottom), 28, fill)
     _name(image, rows[0][0], left + 36, top + 52, look)
     # In the middle of the space under its name.
     baseline = (top + 76 + bottom) / 2 + first * _CAPITALS - 12
     _draw_value(image, rows[0][1], left + 36, baseline, first, look)
     for index, (name, value) in enumerate(rows[1:]):
         above = top + index * (tall + _GAP)
-        _panel(image, (beside, above, right, above + tall), 28, fill)
+        image.panel((beside, above, right, above + tall), 28, fill)
         _name(image, name, beside + 28, above + 44, look)
         _draw_value(image, value, beside + 28, above + tall - 32, size, look)
     return True
 
 
 def _draw_bars(
-    image: Image.Image, alert: Alert, rows: Rows, box: Box, look: Look
+    image: Sheet, alert: Alert, rows: Rows, box: Box, look: Look
 ) -> bool:
     left, top, right, bottom = box
     step = min(88, (bottom - top) / len(rows))
@@ -235,27 +229,26 @@ def _draw_bars(
             for name, value in rows
         ]
     start = max(start, min(left + 400, end - 360))
-    draw = ImageDraw.Draw(image)
     middle = top + step / 2
     thick = min(26, round(step / 4) * 2)
     for name, value in rows:
         baseline = middle + size * _CAPITALS
-        draw.text((left, baseline), name, font=names, fill=look.title, anchor="ls")
-        draw.text((right, baseline), value, font=values, fill=look.title, anchor="rs")
+        image.text((left, baseline), name, font=names, fill=look.title, anchor="ls")
+        image.text((right, baseline), value, font=values, fill=look.title, anchor="rs")
         above = round(middle) - thick // 2
         track = (start, above, end, above + thick)
-        _panel(image, track, thick // 2, _mix(look, 0.18))
+        image.panel(track, thick // 2, _mix(look, 0.18))
         if part := percentage(value):
             until = start + max(thick, round((end - start) * part / 100))
             color = _color(alert, rows, name, part, look)
             filled = (start, above, until, above + thick)
-            _panel(image, filled, thick // 2, color)
+            image.panel(filled, thick // 2, color)
         middle += step
     return True
 
 
 def _draw_ring(
-    image: Image.Image, alert: Alert, rows: Rows, index: int, box: Box, look: Look
+    image: Sheet, alert: Alert, rows: Rows, index: int, box: Box, look: Look
 ) -> bool:
     """Draw a percentage as a ring, with the other values beside it."""
     left, top, right, bottom = box
@@ -291,7 +284,7 @@ def _draw_ring(
     while (wide := _spaced(value, large)[3]) > across * 0.7:
         large -= 2
     _draw_value(image, value, center - wide / 2, middle + large * 0.27, large, look)
-    ImageDraw.Draw(image).text(
+    image.text(
         (center, middle + across * 0.25), name, font=font, fill=look.time, anchor="ms"
     )
     if beside:
@@ -324,28 +317,28 @@ def _rows_size(
 
 
 def _draw_rows(
-    image: Image.Image, rows: Rows, box: Box, sizes: tuple[int, int], look: Look
+    image: Sheet, rows: Rows, box: Box, sizes: tuple[int, int], look: Look
 ) -> None:
     """Draw names on the left and large values on the right, with lines between."""
     left, top, right, bottom = box
-    draw = ImageDraw.Draw(image)
     step = min(130, (bottom - top) / len(rows))
     above = (top + bottom - step * len(rows)) / 2
     small, size = sizes
     for index, (name, value) in enumerate(rows):
         if index:
-            draw.rectangle((left, round(above), right, round(above) + 1), fill=look.line)
+            image.rectangle((left, round(above), right, round(above) + 1), fill=look.line)
         baseline = above + step / 2 + size * _CAPITALS
         font = _font(_MEDIUM, small)
-        draw.text((left, baseline), name, font=font, fill=look.time, anchor="ls")
+        image.text((left, baseline), name, font=font, fill=look.time, anchor="ls")
         _draw_value(image, value, right - _spaced(value, size)[3], baseline, size, look)
         above += step
 
 
 def _paste_ring(
-    image: Image.Image, spot: tuple[int, int], across: int, part: float, color: Color
+    image: Sheet, spot: tuple[int, int], across: int, part: float, color: Color
 ) -> None:
     """Draw part of a ring from the top, with round ends."""
+    across = image.pixels(across)
     big = across * 4
     thick = round(big * 0.09)
     mask = Image.new("L", (big, big))
@@ -358,4 +351,6 @@ def _paste_ring(
             x = middle + (middle - half) * cos(radians(angle))
             y = middle + (middle - half) * sin(radians(angle))
             draw.ellipse((x - half, y - half, x + half, y + half), fill=255)
-    image.paste(color, spot, mask.resize((across, across), Image.Resampling.LANCZOS))
+    corner = (image.pixels(spot[0]), image.pixels(spot[1]))
+    small = mask.resize((across, across), Image.Resampling.LANCZOS)
+    image.image.paste(color, corner, small)

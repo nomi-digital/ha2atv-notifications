@@ -12,10 +12,10 @@ from .figures import (
     _draw_rows,
     _mix,
     _name,
-    _panel,
     _rows_size,
 )
 from .render import _CAPITALS, _MEDIUM, TILE_COLORS, Color, Look, _font, _shorten
+from .sheet import Sheet
 
 _STEPS = 160  # Points along the line. More would not show from a sofa.
 _WIDE = 660  # Of the graph, with values beside it.
@@ -91,7 +91,7 @@ def labels(graph: Graph) -> tuple[str, float, float]:
 
 
 def draw_graph(
-    image: Image.Image, alert: Alert, graph: Graph, rows: Rows, box: Box, look: Look
+    image: Sheet, alert: Alert, graph: Graph, rows: Rows, box: Box, look: Look
 ) -> bool:
     """Draw the graph with `rows` beside it, or return False if they do not fit."""
     left, top, right, bottom = box
@@ -107,13 +107,12 @@ def draw_graph(
         if not (sizes := _rows_size(rows, right - end - _APART, min(68, largest), 36)):
             return False
         _draw_rows(image, rows, beside, sizes, look)
-    _panel(image, (left, top, end, bottom), 28, _mix(look, 0.07))
+    image.panel((left, top, end, bottom), 28, _mix(look, 0.07))
     words, low, high = labels(graph)
     font = _font(_MEDIUM, _NAME)
-    draw = ImageDraw.Draw(image)
     middle = top + 44
     baseline = middle + _NAME * _CAPITALS
-    draw.text((end - _INSIDE, baseline), words, font=font, fill=look.time, anchor="rs")
+    image.text((end - _INSIDE, baseline), words, font=font, fill=look.time, anchor="rs")
     room = end - left - 2 * _INSIDE - round(font.getlength(words)) - 32
     name = graph.name.replace("\n", " ")
     if font.getlength(name) > room:
@@ -122,17 +121,17 @@ def draw_graph(
     color = TILE_COLORS[alert.color or look.icon_color]
     area = (left + _INSIDE, top + 88, end - _INSIDE, bottom - 66)
     _draw_line(image, parts, low, high, area, color)
-    draw.rectangle((area[0], area[3], area[2], area[3] + 1), fill=look.line)
+    image.rectangle((area[0], area[3], area[2], area[3] + 1), fill=look.line)
     for spot, label, anchor in (
         (area[0], graph.start_label, "ls"),
         (area[2], graph.end_label, "rs"),
     ):
-        draw.text((spot, bottom - 24), label, font=font, fill=look.time, anchor=anchor)
+        image.text((spot, bottom - 24), label, font=font, fill=look.time, anchor=anchor)
     return True
 
 
 def _draw_line(
-    image: Image.Image,
+    image: Sheet,
     parts: list[float | None],
     low: float,
     high: float,
@@ -140,9 +139,9 @@ def _draw_line(
     color: Color,
 ) -> None:
     """Draw the line, and the space under it in the same color fading out."""
-    left, top, right, bottom = area
+    left, top, right, bottom = (image.pixels(edge) for edge in area)
     wide, tall = (right - left) * _FINE, (bottom - top) * _FINE
-    edge = _LINE_WIDE * _FINE
+    edge = image.pixels(_LINE_WIDE * _FINE)
     scale = (tall - 2 * edge) / ((high - low) or 1)
     line = [
         (index / (len(parts) - 1) * wide, tall - edge / 2 - (part - low) * scale)
@@ -158,4 +157,4 @@ def _draw_line(
     mask = ImageChops.multiply(under, fade)
     ImageDraw.Draw(mask).line(line, fill=255, width=edge, joint="curve")
     size = (right - left, bottom - top)
-    image.paste(color, (left, top), mask.resize(size, Image.Resampling.LANCZOS))
+    image.image.paste(color, (left, top), mask.resize(size, Image.Resampling.LANCZOS))

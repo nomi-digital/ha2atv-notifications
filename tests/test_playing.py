@@ -54,6 +54,7 @@ class DrawTest(unittest.TestCase):
         image, top = playing.draw_song(song, None, LOOK)
         for played in (0, 1, 221, 222, 999):
             playing.draw_bar(image, top, played, 222, LOOK)
+        image = image.image
         low = image.crop((0, 548, 1280, 720))
         self.assertEqual(low.getcolors(), [(1280 * 172, LOOK.background)])
         right = image.crop((1217, 0, 1280, 720))

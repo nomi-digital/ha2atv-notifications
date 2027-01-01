@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 from .alert_queue import Alert
 from .graph import Graph
 from .pages import _in_shape, _opened, _page
-from .render import HEIGHT, Look, jpeg
+from .render import HEIGHT, WIDTH, Look, jpeg
 from .sensor_history import _value
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,7 +50,8 @@ class Live:
     async def async_page(self, page: bytes) -> bytes:
         """Return the newest page in the shape of `page`, or `page` if there is none."""
         with Image.open(BytesIO(page)) as image:
-            self._height = image.height
+            # In points. A sharp page has more pixels than that.
+            self._height = round(image.height * WIDTH / image.width / 2) * 2
         self._page = await self._async_draw() or page
         return self._page
 

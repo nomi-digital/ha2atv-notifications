@@ -5,7 +5,7 @@ import unittest
 
 from PIL import Image, ImageChops
 
-from support import Alert, graph, pages, render
+from support import Alert, graph, pages, render, sheet
 
 LOOK = render.make_look()
 BOX = (64, 196, 1216, 548)
@@ -39,8 +39,9 @@ class GraphTest(unittest.TestCase):
         rows = [("Time", "1 h 20 min"), ("Energy", "0.9 kWh"), ("Cost", "$0.11"), ("A", "1"), ("B", "2")]
         for count in range(6):
             for made in (WASH, replace(WASH, name="A very long name " * 9), replace(WASH, points=((0, 7),))):
-                image = Image.new("RGB", (1280, 720), LOOK.background)
-                self.assertTrue(graph.draw_graph(image, Alert("x"), made, rows[:count], BOX, LOOK))
+                page = sheet.Sheet(LOOK)
+                self.assertTrue(graph.draw_graph(page, Alert("x"), made, rows[:count], BOX, LOOK))
+                image = page.image
                 used = ImageChops.difference(image, Image.new("RGB", image.size, LOOK.background)).getbbox()
                 self.assertTrue(used[0] >= BOX[0] and used[1] >= BOX[1] - 4, used)
                 self.assertTrue(used[2] <= BOX[2] + 2 and used[3] <= BOX[3] + 4, used)
@@ -55,8 +56,8 @@ class GraphTest(unittest.TestCase):
             ("\n".join(f"V{n}: {n}" for n in range(9)), False),
         ):
             alert = Alert("Finished", "Washer", details=details)
-            plain = pages._page(alert, LOOK, None)
-            drawn = pages._page(alert, LOOK, None, WASH)
+            plain = pages._page(alert, LOOK, None).image
+            drawn = pages._page(alert, LOOK, None, WASH).image
             self.assertEqual(ImageChops.difference(plain, drawn).getbbox() is not None, fits, details)
 
     def test_a_graph_shows_by_itself(self):

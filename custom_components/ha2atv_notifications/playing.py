@@ -8,7 +8,7 @@ from io import BytesIO
 import logging
 from typing import Any
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageOps
 
 from homeassistant.const import ATTR_ENTITY_PICTURE
 from homeassistant.core import HomeAssistant, State
@@ -23,18 +23,16 @@ from .render import (
     _LINE,
     _MEDIUM,
     _SEMIBOLD,
-    HEIGHT,
-    WIDTH,
     Look,
     _draw_lines,
     _font,
-    _paste_icon,
     _rounded,
     _shorten,
     _wrap,
     clean,
     jpeg,
 )
+from .sheet import Sheet
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -107,15 +105,17 @@ def clock(seconds: float) -> str:
     return f"{hours}:{minute:02}:{second:02}" if hours else f"{minute}:{second:02}"
 
 
-def draw_song(song: Song, cover: Image.Image | None, look: Look) -> tuple[Image.Image, float]:
+def draw_song(song: Song, cover: Image.Image | None, look: Look) -> tuple[Sheet, float]:
     """Draw all that stays the same during a song, and return where the bar goes."""
-    image = Image.new("RGB", (WIDTH, HEIGHT), look.background)
+    image = Sheet(look)
     if cover is None:
         icon = Alert("", icon="mdi:music")
-        _paste_icon(image, icon, _LEFT, _ART_TOP, _ART, look)
+        image.icon(icon, _LEFT, _ART_TOP, _ART, look)
     else:
-        square = ImageOps.fit(cover, (_ART, _ART), Image.Resampling.LANCZOS)
-        image.paste(square, (_LEFT, _ART_TOP), _rounded((_ART, _ART), 48))
+        size = (image.pixels(_ART), image.pixels(_ART))
+        square = ImageOps.fit(cover, size, Image.Resampling.LANCZOS)
+        corner = (image.pixels(_LEFT), image.pixels(_ART_TOP))
+        image.image.paste(square, corner, _rounded(size, image.pixels(48)))
     left = _LEFT + _ART + _ART_APART
     width = _RIGHT - left
     for size in range(72, 51, -4):
@@ -142,33 +142,33 @@ def draw_song(song: Song, cover: Image.Image | None, look: Look) -> tuple[Image.
         name = _shorten(name, small, width)
     under = 20 + _SMALL * _LINE if name else 0
     tall = sum(len(lines) * font.size * _LINE + space for lines, font, _, space in parts)
-    draw = ImageDraw.Draw(image)
     y = _ART_TOP + (_ART - tall - bar - under) / 2
     for lines, font, fill, space in parts:
         block = len(lines) * font.size * _LINE
-        _draw_lines(draw, lines, font, left, y + space + block / 2, fill)
+        _draw_lines(image, lines, font, left, y + space + block / 2, fill)
         y += space + block
     if name:
         middle = y + bar + 20 + _SMALL * _LINE / 2
-        _draw_lines(draw, [name], small, left, middle, look.time)
+        _draw_lines(image, [name], small, left, middle, look.time)
     return image, y + 36
 
 
-def draw_bar(image: Image.Image, top: float, played: float, whole: float, look: Look) -> None:
+def draw_bar(image: Sheet, top: float, played: float, whole: float, look: Look) -> None:
     """Draw how far a song is, with the times under it."""
     left, top = _LEFT + _ART + _ART_APART, round(top)
     width = _RIGHT - left
     played = min(played, whole)
-    line = Image.new("RGB", (width, _BAR), look.line)
-    line.paste(look.title, (0, 0, round(width * played / whole), _BAR))
-    image.paste(line, (left, top), _rounded(line.size, _BAR // 2))
+    wide, tall = image.pixels(width), image.pixels(_BAR)
+    line = Image.new("RGB", (wide, tall), look.line)
+    line.paste(look.title, (0, 0, round(wide * played / whole), tall))
+    corner = (image.pixels(left), image.pixels(top))
+    image.image.paste(line, corner, _rounded(line.size, tall // 2))
     font = _font(_MEDIUM, _SMALL)
-    draw = ImageDraw.Draw(image)
     middle = top + _BAR + 14 + _SMALL * _LINE / 2
-    _draw_lines(draw, [clock(played)], font, left, middle, look.time)
+    _draw_lines(image, [clock(played)], font, left, middle, look.time)
     # Both change at the same moment.
     rest = f"-{clock(int(whole) - int(played))}"
-    _draw_lines(draw, [rest], font, _RIGHT - round(font.getlength(rest)), middle, look.time)
+    _draw_lines(image, [rest], font, _RIGHT - round(font.getlength(rest)), middle, look.time)
 
 
 class Playing(Live):
@@ -187,7 +187,7 @@ class Playing(Live):
         self._entity_id = entity_id
         self._cover: Image.Image | None = None
         self._cover_of: tuple[str, str] | None = None
-        self._drawn: tuple[Song, Image.Image | None, tuple[Image.Image, float]] | None = None
+        self._drawn: tuple[Song, Image.Image | None, tuple[Sheet, float]] | None = None
 
     async def _async_draw(self) -> bytes | None:
         state = self.hass.states.get(self._entity_id)

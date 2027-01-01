@@ -53,7 +53,7 @@ An automation can send a notification with its own title, icon and color. To mak
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/automation-action-dark.jpg">
-  <img src="images/automation-action-light.jpg" width="300" alt="The Show a notification on Apple TV action in Home Assistant's automation editor, with fields for the message, title, details, camera, icon, category, Apple TV and icon color, and switches for Urgent and Repeat until dismissed">
+  <img src="images/automation-action-light.jpg" width="300" alt="The Show a notification on Apple TV action in Home Assistant's automation editor, with fields for the message, title, details, camera, graph, icon, category, Apple TV and icon color, and switches for Urgent and Repeat until dismissed">
 </picture>
 
 A bedtime reminder in YAML, for an automation that starts at a set time:

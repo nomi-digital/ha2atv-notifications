@@ -94,4 +94,5 @@ actions:
       title: !input title
       message: !input message
       icon: !input icon
+      color: purple
       apple_tv: !input apple_tv

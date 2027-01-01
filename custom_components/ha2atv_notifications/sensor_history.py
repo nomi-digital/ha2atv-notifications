@@ -27,7 +27,8 @@ def _value(state: str) -> float | None:
         value = float(state)
     except ValueError:
         return None
-    return value if isfinite(value) else None
+    # A faulty sensor can send numbers too large to draw.
+    return value if isfinite(value) and abs(value) < 1e15 else None
 
 
 async def async_graph(

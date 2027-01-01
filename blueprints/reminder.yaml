@@ -1,0 +1,97 @@
+blueprint:
+  name: "Reminder on Apple TV"
+  description: "Your message, on the days and at the time you choose."
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    message:
+      name: "Message"
+      default: "Take out the trash"
+      selector:
+        text:
+    title:
+      name: "Title"
+      default: "Reminder"
+      selector:
+        text:
+    icon:
+      name: "Icon"
+      default: mdi:clock-outline
+      selector:
+        icon:
+    at:
+      name: "Time"
+      default: "19:00:00"
+      selector:
+        time:
+    days:
+      name: "Days"
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: "Monday"
+              value: mon
+            - label: "Tuesday"
+              value: tue
+            - label: "Wednesday"
+              value: wed
+            - label: "Thursday"
+              value: thu
+            - label: "Friday"
+              value: fri
+            - label: "Saturday"
+              value: sat
+            - label: "Sunday"
+              value: sun
+    apple_tv_section:
+      name: "Apple TV"
+      icon: mdi:television
+      collapsed: true
+      input:
+        apple_tv:
+          name: "Apple TV"
+          description: "Every Apple TV if left empty"
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: ha2atv_notifications
+                  model: Apple TV
+        only:
+          name: "Only while this is on"
+          description: "Such as the TV or an amplifier"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [media_player, remote, switch, input_boolean, binary_sensor]
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input at
+
+variables:
+  only: !input only
+
+conditions:
+  - condition: time
+    weekday: !input days
+  - condition: template
+    value_template: >-
+      {{ not only or states(only) not in
+         ['off', 'standby', 'unavailable', 'unknown'] }}
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: !input title
+      message: !input message
+      icon: !input icon
+      apple_tv: !input apple_tv

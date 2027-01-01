@@ -1,0 +1,4 @@
+  - condition: template
+    value_template: >-
+      {{ not only or states(only) not in
+         ['off', 'standby', 'unavailable', 'unknown'] }}

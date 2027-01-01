@@ -103,7 +103,30 @@
     "connection_note": "Alleen nodig als Apple TV en Home Assistant op aparte netwerken zitten:",
     "networks_help": "Aparte netwerken en VLAN’s",
     "docker": "Netwerkmodus van Docker",
-    "docker_note": "Zonder hostnetwerk kan Apple Home Home Assistant in Docker niet bereiken. Zet de netwerkmodus van de container op host en start de container opnieuw."
+    "docker_note": "Zonder hostnetwerk kan Apple Home Home Assistant in Docker niet bereiken. Zet de netwerkmodus van de container op host en start de container opnieuw.",
+    "quiet_hours": "Stille uren",
+    "hold": "Meldingen vasthouden",
+    "hold_note": "Dringende meldingen verschijnen wel",
+    "quiet_from": "Van",
+    "quiet_until": "Tot",
+    "quiet_after": "Na de stille uren",
+    "quiet_after_note": "Kopieën blijven in Notificaties van Home Assistant staan",
+    "ready_made": "Kant-en-klare automatiseringen",
+    "ready_made_note": "Kies je sensoren en sla op",
+    "set_up": "Instellen",
+    "not_set_up": "De automatisering kon niet worden geopend. Controleer de verbinding met Home Assistant en probeer het opnieuw.",
+    "appliance_finished": "Apparaat klaar",
+    "appliance_finished_note": "Wasmachine, droger of vaatwasser, met een vermogenssensor",
+    "low_batteries": "Bijna lege batterijen",
+    "low_batteries_note": "Eén lijst per dag, op een tijd die je kiest",
+    "car_charged": "Auto opgeladen",
+    "car_charged_note": "Laadniveau, bereik en kosten",
+    "left_open": "Open gelaten",
+    "left_open_note": "Vriezer, garage of raam. Herhaalt tot gesloten",
+    "camera_picture": "Camerabeeld",
+    "camera_picture_note": "Een beeld wanneer een camera iemand ziet",
+    "reminder": "Herinnering",
+    "reminder_note": "Je bericht, op de dagen en tijden die je kiest"
   },
   "entity": {
     "event": {
@@ -137,6 +160,14 @@
         "camera": {
           "name": "Camera",
           "description": "Beeld van deze camera bij het versturen van de melding."
+        },
+        "graph": {
+          "name": "Grafiek",
+          "description": "Recente geschiedenis van deze sensor bij het openen van de melding."
+        },
+        "graph_length": {
+          "name": "Periode van de grafiek",
+          "description": "Tot 24 uur vóór de melding. 24 uur als je niets invult."
         },
         "icon": {
           "name": "Pictogram",
@@ -220,6 +251,12 @@
         "opened": "Bij openen",
         "notification": "In de melding",
         "off": "Uit"
+      }
+    },
+    "quiet_after": {
+      "options": {
+        "list": "Als lijst tonen",
+        "none": "Niet tonen"
       }
     }
   },

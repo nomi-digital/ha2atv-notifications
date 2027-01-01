@@ -16,7 +16,7 @@ def shape(details, **extra):
     image = Image.new("RGB", (1280, 720), LOOK.background)
     alert = Alert("Message", details=details, **extra)
     drawn = []
-    names = ("_draw_ring", "_draw_bars", "_draw_tiles")
+    names = ("_draw_ring", "_draw_bars", "_draw_tiles", "_draw_first_large")
     real = {name: getattr(figures, name) for name in names}
 
     def watch(name):
@@ -44,7 +44,8 @@ class FiguresTest(unittest.TestCase):
             ("Hall: 8%\nDoor: 14%", "bars"),
             ("Hall: 0%\nDoor: 100%\nYard: 12,5 %", "bars"),
             ("Range: 248 mi\nCost: $4.10", "tiles"),
-            ("Disk: 40%\nMemory: 60%\nUptime: 3 days", "tiles"),
+            ("Disk: 40%\nMemory: 60%\nUptime: 3 days", "first_large"),
+            ("Time: 1 h 20 min\nEnergy: 0.9 kWh\nCost: $0.11", "first_large"),
             ("\n".join(f"Value {i}: {i} W" for i in range(6)), "tiles"),
             ("\n".join(f"Value {i}: {i} W" for i in range(7)), "list"),
             ("\n".join(f"Value {i}: {i}%" for i in range(12)), "list"),

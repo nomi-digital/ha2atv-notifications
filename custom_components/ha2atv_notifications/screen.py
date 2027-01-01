@@ -2,7 +2,8 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import asdict, fields, replace
+from dataclasses import asdict, replace
+from datetime import datetime, time
 import logging
 import os
 from pathlib import Path
@@ -14,13 +15,13 @@ from homeassistant.components.ffmpeg import get_ffmpeg_manager
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_time_change
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.uuid import random_uuid_hex
 
-from .alert_queue import Alert, AlertQueue
+from .alert_queue import Alert, AlertQueue, saved_alert
 from .automations import automation_category
 from .camera_picture import async_camera_picture, async_smaller
 from .categories import Categories
@@ -34,6 +35,10 @@ from .const import (
     CONF_ICON_COLOR,
     CONF_ICON_SIZE,
     CONF_KEEP_COPY,
+    CONF_QUIET_AFTER,
+    CONF_QUIET_FROM,
+    CONF_QUIET_HOURS,
+    CONF_QUIET_UNTIL,
     CONF_SHOW_NOTIFICATIONS,
     CONF_SHOW_SIGN_INS,
     CONF_TEXT_SIZE,
@@ -41,19 +46,26 @@ from .const import (
     DETAILS_OFF,
     DETAILS_OPENED,
     DOMAIN,
+    HISTORY_TIMEOUT_SECONDS,
     KEEP_WAITING_SECONDS,
     MAX_MESSAGE_LENGTH,
     MAX_TITLE_LENGTH,
     MAX_WAITING,
     POPUP_SECONDS,
+    QUIET_AFTER_LIST,
+    QUIET_AFTER_NONE,
+    QUIET_TIMES,
     READING_SECONDS,
     SUBENTRY_APPLE_TV,
     TWELVE_HOUR_COUNTRIES,
 )
+from .graph import Graph
 from .notifications import async_follow_notifications, async_keep_copy
 from .pages import draw
+from .quiet import Held, is_quiet, together
 from .render import Look, make_look
 from .repeats import Repeats
+from .sensor_history import async_graph, clock_time
 from .video_watch import Clip, VideoWatch
 from .words import DOOR_NOTE, words
 
@@ -79,6 +91,11 @@ def waiting_store(
 def categories_store(hass: HomeAssistant) -> Store[dict[str, dict[str, Any]]]:
     """Return where the categories and their switches are kept."""
     return Store(hass, 1, f"{DOMAIN}.categories", private=True)
+
+
+def held_store(hass: HomeAssistant) -> Store[list[dict[str, Any]]]:
+    """Return where alerts held during quiet hours are kept."""
+    return Store(hass, 1, f"{DOMAIN}.held", private=True)
 
 
 def _replace(path: Path, data: bytes) -> None:
@@ -110,6 +127,7 @@ class Doorbell:
         entry: AlertsConfigEntry,
         look: Callable[[], Look],
         details: Callable[[], str],
+        graph: Callable[[Alert], Awaitable[Graph | None]],
         pictures: dict[str, asyncio.Task[bytes | None]],
         blocked: Callable[[], bool],
         freed: Callable[[], None],
@@ -132,6 +150,7 @@ class Doorbell:
         self._drawing = asyncio.Lock()
         self._look = look
         self._details = details
+        self._graph = graph
         self._pictures = pictures
         self._store = waiting_store(hass, self.tv_id)
         self._repeats = repeats
@@ -151,12 +170,7 @@ class Doorbell:
         )
         await self._async_draw([first])
         oldest = dt_util.utcnow().timestamp() - KEEP_WAITING_SECONDS
-        # A later version may have saved more than this one knows.
-        known = {field.name for field in fields(Alert)}
-        saved = [
-            Alert(**{key: value for key, value in alert.items() if key in known})
-            for alert in await self._store.async_load() or []
-        ]
+        saved = [saved_alert(alert) for alert in await self._store.async_load() or []]
         kept = [alert for alert in saved if alert.sent > oldest]
         for alert in kept:
             if alert.repeat:
@@ -316,6 +330,9 @@ class Doorbell:
         if taking := self._pictures.get(alerts[0].picture or ""):
             await asyncio.wait({taking})  # This has a time limit of its own.
             picture = None if taking.cancelled() else taking.result()
+        graph = None
+        if alerts[0].graph and self._details() != DETAILS_OFF:
+            graph = await self._graph(alerts[0])
         async with self._drawing:
             # A new alert may have come while this waited for its turn.
             if unless() or self.queue.stopped:
@@ -327,6 +344,7 @@ class Doorbell:
                 self._details(),
                 picture,
                 words(self.hass.config.language)["more"],
+                graph,
             )
             small, large = await asyncio.gather(
                 self._async_make_clip(image),
@@ -392,6 +410,7 @@ class AlertScreen:
             entry,
             self._look,
             self._details,
+            self._async_graph,
             self._pictures,
             self._any_tv_busy,
             self._go_on,
@@ -403,6 +422,7 @@ class AlertScreen:
                 entry,
                 self._look,
                 self._details,
+                self._async_graph,
                 self._pictures,
                 self._main_busy,
                 self._go_on,
@@ -414,6 +434,10 @@ class AlertScreen:
         }
         self._categories_store = categories_store(hass)
         self.categories = Categories(lambda: dt_util.now().toordinal())
+        self._held_store = held_store(hass)
+        self._held = Held()
+        self._quiet_times: tuple[object, ...] = ()
+        self._cancel_quiet: CALLBACK_TYPE | None = None
         self._started = False
         self._early: list[tuple[Alert, Context | None]] = []
 
@@ -434,6 +458,8 @@ class AlertScreen:
         for doorbell in self.doorbells:
             await doorbell.async_start(first)
         self.categories.load(await self._categories_store.async_load() or {})
+        self._held.load(await self._held_store.async_load() or [])
+        self.follow_quiet_hours()
 
         @callback
         def _resume(_hass: HomeAssistant) -> None:
@@ -443,6 +469,7 @@ class AlertScreen:
             early, self._early = self._early, []
             for alert, context in early:
                 self._show_notification(alert, context)
+            self._show_held()
 
         # HomeKit only listens for the bell once Home Assistant has started.
         self.entry.async_on_unload(async_at_started(self.hass, _resume))
@@ -485,6 +512,7 @@ class AlertScreen:
         context: Context | None = None,
         tvs: Iterable[str] = (),
         camera: str | None = None,
+        hold: bool = True,
     ) -> None:
         """Show an alert on every Apple TV, or only on those in `tvs`.
 
@@ -492,6 +520,8 @@ class AlertScreen:
 
         An alert whose category is off only leaves a copy. Without a category of its
         own, an alert has the one its automation has in Home Assistant.
+
+        In quiet hours, one that is not urgent waits until they are over, if `hold`.
         """
         if keep_copy and self.entry.options.get(CONF_KEEP_COPY, True):
             text = "\n\n".join(part for part in (alert.message, alert.details) if part)
@@ -515,9 +545,12 @@ class AlertScreen:
             time=alert.time or self._time_now(),
             sent=sent,
         )
+        chosen = [self.tvs[tv] for tv in dict.fromkeys(tvs)] or [self.main]
+        if hold and not alert.urgent and self._quiet_now():
+            self._hold(alert, chosen)
+            return
         if camera and self._details() != DETAILS_OFF:
             alert = replace(alert, picture=self._take_picture(camera))
-        chosen = [self.tvs[tv] for tv in dict.fromkeys(tvs)] or [self.main]
         if alert.repeat:
             where = frozenset(doorbell.key for doorbell in chosen)
             self.repeats.add(alert, (alert.title, alert.message, where))
@@ -538,6 +571,93 @@ class AlertScreen:
             one.add_done_callback(_added)
         sending = asyncio.shield(asyncio.gather(*adding))
         await sending
+
+    def _quiet_option(self, name: str) -> time:
+        return time.fromisoformat(self.entry.options.get(name, QUIET_TIMES[name]))
+
+    def _quiet_now(self) -> bool:
+        return self.entry.options.get(CONF_QUIET_HOURS, False) and is_quiet(
+            dt_util.now().time(),
+            self._quiet_option(CONF_QUIET_FROM),
+            self._quiet_option(CONF_QUIET_UNTIL),
+        )
+
+    @property
+    def _list_after(self) -> bool:
+        after = self.entry.options.get(CONF_QUIET_AFTER, QUIET_AFTER_LIST)
+        return after != QUIET_AFTER_NONE
+
+    @callback
+    def _hold(self, alert: Alert, doorbells: list[Doorbell]) -> None:
+        if not self._list_after:
+            return
+        # A list, as `all` alone would stop at the first that does not fit.
+        if all([self._held.add(doorbell.key, alert) for doorbell in doorbells]):
+            self._held_store.async_delay_save(self._held.data, 1)
+        else:
+            _LOGGER.warning("Too many notifications in quiet hours, so some will not show")
+
+    @callback
+    def follow_quiet_hours(self) -> None:
+        """Show what is held when quiet hours end, also if that is now."""
+        on = self.entry.options.get(CONF_QUIET_HOURS, False)
+        until = self._quiet_option(CONF_QUIET_UNTIL)
+        if (times := (on, until)) != self._quiet_times:
+            self.stop_quiet_hours()
+            self._quiet_times = times
+            if on:
+                self._cancel_quiet = async_track_time_change(
+                    self.hass, self._quiet_hours_over, until.hour, until.minute, 0
+                )
+        self._show_held()
+
+    @callback
+    def stop_quiet_hours(self) -> None:
+        """Stop waiting for the end of quiet hours."""
+        if self._cancel_quiet:
+            self._cancel_quiet()
+            self._cancel_quiet = None
+        self._quiet_times = ()
+
+    @callback
+    def _quiet_hours_over(self, _now: datetime) -> None:
+        self._show_held()
+
+    @callback
+    def _show_held(self) -> None:
+        if not self._held or not self._started or self._quiet_now():
+            return
+        held = self._held.take()
+        self._held_store.async_delay_save(self._held.data, 1)
+        if not self._list_after:
+            return
+        now = dt_util.utcnow().timestamp()
+        words = self.words
+        for doorbell in self.doorbells:
+            if alerts := held.get(doorbell.key):
+                alert = together(alerts, words["quiet_hours"], words["held"], now)
+                self._run(self._async_show_held(doorbell, alert))
+
+    async def _async_show_held(self, doorbell: Doorbell, alert: Alert) -> None:
+        try:
+            await doorbell.async_add(alert)
+        except Exception:
+            _LOGGER.exception("Could not show the notifications from quiet hours")
+
+    async def _async_graph(self, alert: Alert) -> Graph | None:
+        """Return the graph of an alert. Its words matter more, so they never wait long."""
+        try:
+            async with asyncio.timeout(HISTORY_TIMEOUT_SECONDS):
+                return await async_graph(
+                    self.hass,
+                    alert,
+                    self._clock() or self._country_clock(),
+                    self.words["peak"],
+                    self.words["decimal"] == ",",
+                )
+        except Exception as err:
+            _LOGGER.warning("No graph of %s: %r", alert.graph, err)
+            return None
 
     def _take_picture(self, camera: str) -> str:
         """Start taking a picture, and return the key to find it with.
@@ -603,6 +723,7 @@ class AlertScreen:
             self._sample_details() if details else test,
             keep_copy=False,
             tvs=tvs,
+            hold=False,
         )
 
     async def async_preview(self, sample: str) -> bytes:
@@ -653,6 +774,7 @@ class AlertScreen:
 
     async def async_stop(self) -> None:
         """Show nothing more, and wait for pictures still being made."""
+        self.stop_quiet_hours()
         for doorbell in self.doorbells:
             doorbell.queue.stop()
         self.repeats.pause()
@@ -662,6 +784,7 @@ class AlertScreen:
     async def async_save(self) -> None:
         """Keep what was not shown. This comes last, as more may arrive until then."""
         await self._categories_store.async_save(self.categories.data())
+        await self._held_store.async_save(self._held.data())
         # Home Assistant's own notifications go to the main one, so it is last.
         for doorbell in reversed(self.doorbells):
             await doorbell.async_save()
@@ -683,17 +806,20 @@ class AlertScreen:
             note,
         )
 
-    def _time_now(self) -> str | None:
+    def _country_clock(self) -> str:
+        twelve = self.hass.config.country in TWELVE_HOUR_COUNTRIES
+        return "12_hour" if twelve else "24_hour"
+
+    def _clock(self) -> str | None:
+        """Return how to write the time, or None if it is off."""
         clock = self.entry.options.get(CONF_TIME, "automatic")
         if clock == "off":
             return None
-        if clock == "automatic":
-            twelve = self.hass.config.country in TWELVE_HOUR_COUNTRIES
-            clock = "12_hour" if twelve else "24_hour"
-        now = dt_util.now()
-        if clock == "12_hour":
-            return f"{now.hour % 12 or 12}:{now:%M}"
-        return f"{now:%H:%M}"
+        return self._country_clock() if clock == "automatic" else clock
+
+    def _time_now(self) -> str | None:
+        clock = self._clock()
+        return clock_time(dt_util.now(), clock) if clock else None
 
     def _run(self, work: Awaitable[None]) -> None:
         self.entry.async_create_background_task(self.hass, work, f"{DOMAIN} notification")

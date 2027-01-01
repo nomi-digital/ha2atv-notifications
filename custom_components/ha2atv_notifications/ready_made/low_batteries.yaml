@@ -1,0 +1,74 @@
+blueprint:
+  name: "[[batteries]]"
+  description: "[[batteries_about]]"
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    at:
+      name: "[[time_of_day]]"
+      default: "18:00:00"
+      selector:
+        time:
+    level:
+      name: "[[battery_below]]"
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 99
+          unit_of_measurement: "%"
+    leave_out:
+      name: "[[leave_out]]"
+      description: "[[leave_out_note]]"
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: sensor
+              device_class: battery
+#include apple_tv.txt
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input at
+
+variables:
+  level: !input level
+  leave_out: !input leave_out
+  only: !input only
+  low: >-
+    {% set found = namespace(rows=[]) %}
+    {% for one in states.sensor
+       if one.attributes.device_class == 'battery'
+       and one.entity_id not in leave_out
+       and one.state | is_number
+       and one.state | float < level %}
+      {% set name = one.name | regex_replace('(?i)[ -]*([[battery_words]])$', '') %}
+      {% set found.rows = found.rows + [[one.state | float | round | int, name or one.name]] %}
+    {% endfor %}
+    {{ found.rows | sort }}
+
+conditions:
+  - condition: template
+    value_template: "{{ low | count > 0 }}"
+#include only.txt
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: "[[batteries_title]]"
+      message: "[[running_low]]"
+      icon: mdi:battery-alert
+      color: orange
+      apple_tv: !input apple_tv
+      details: >-
+        {% set lines = namespace(all=[]) %}
+        {% for percent, name in low %}
+          {% set lines.all = lines.all + [name ~ ': ' ~ percent ~ '[[percent]]'] %}
+        {% endfor %}
+        {{ lines.all | join('\n') }}

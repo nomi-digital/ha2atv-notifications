@@ -1,0 +1,73 @@
+blueprint:
+  name: "[[open]]"
+  description: "[[open_about]]"
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    sensors:
+      name: "[[sensors]]"
+      description: "[[sensors_note]]"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+              device_class: [door, garage_door, opening, window]
+            - domain: cover
+    minutes:
+      name: "[[open_for]]"
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+    repeat:
+      name: "[[repeat]]"
+      description: "[[repeat_note]]"
+      default: true
+      selector:
+        boolean:
+#include apple_tv.txt
+
+mode: parallel
+max: 20
+
+triggers:
+  - trigger: state
+    entity_id: !input sensors
+    to:
+      - "on"
+      - open
+    for:
+      minutes: !input minutes
+
+variables:
+  minutes: !input minutes
+  repeat: !input repeat
+  only: !input only
+  name: "{{ trigger.to_state.name }}"
+  sensor: "{{ trigger.entity_id }}"
+
+conditions:
+#include only.txt
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: "{{ name }}"
+      message: "[[open_message]]"
+      urgent: true
+      repeat: !input repeat
+      apple_tv: !input apple_tv
+  - condition: template
+    value_template: "{{ repeat }}"
+  # Notifications repeat for up to 30 minutes.
+  - wait_template: "{{ states(sensor) not in ['on', 'open'] }}"
+    timeout:
+      minutes: 31
+  - action: ha2atv_notifications.stop_repeating
+    data:
+      title: "{{ name }}"

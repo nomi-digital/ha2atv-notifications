@@ -1,0 +1,141 @@
+blueprint:
+  name: "[[appliance]]"
+  description: "[[appliance_about]]"
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    name:
+      name: "[[appliance_name]]"
+      description: "[[title_note]]"
+      default: "[[washer]]"
+      selector:
+        text:
+    icon:
+      name: "[[icon]]"
+      default: mdi:washing-machine
+      selector:
+        icon:
+    power:
+      name: "[[power]]"
+      description: "[[power_note]]"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: power
+    cost_section:
+      name: "[[energy_and_cost]]"
+      icon: mdi:cash
+      collapsed: true
+      input:
+        energy:
+          name: "[[energy_sensor]]"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: energy
+#include cost.txt
+    finished_section:
+      name: "[[when_finished]]"
+      icon: mdi:timer-outline
+      collapsed: true
+      input:
+        watts:
+          name: "[[power_below]]"
+          description: "[[power_below_note]]"
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 200
+              unit_of_measurement: W
+        minutes:
+          name: "[[for]]"
+          description: "[[for_note]]"
+          default: 3
+          selector:
+            number:
+              min: 1
+              max: 30
+              unit_of_measurement: min
+#include apple_tv.txt
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: numeric_state
+    id: started
+    entity_id: !input power
+    above: !input watts
+    for:
+      minutes: 1
+  # Home Assistant restarted while the appliance was running.
+  - trigger: homeassistant
+    id: restarted
+    event: start
+
+variables:
+  power: !input power
+  energy: !input energy
+  price: !input price
+  currency: !input currency
+  watts: !input watts
+  minutes: !input minutes
+  only: !input only
+  known: "{{ trigger.id == 'started' }}"
+  began: "{{ now().timestamp() - (60 if trigger.id == 'started' else 0) }}"
+  energy_before: "{{ states(energy) | float(-1) if energy else -1 }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ known or states(power) | float(0) > watts }}"
+
+actions:
+  - wait_for_trigger:
+      - trigger: numeric_state
+        entity_id: !input power
+        below: !input watts
+        for:
+          minutes: !input minutes
+    timeout:
+      hours: 24
+    continue_on_timeout: false
+  - variables:
+      ran: "{{ ((now().timestamp() - began) / 60 - minutes) | round | int }}"
+      energy_after: "{{ states(energy) | float(-1) if energy else -1 }}"
+      used: >-
+        {{ (energy_after - energy_before)
+           / (1000 if energy and state_attr(energy, 'unit_of_measurement') == 'Wh' else 1)
+           if known and energy_before >= 0 and energy_after >= energy_before else -1 }}
+  # Shorter than this, it was not really running.
+  - condition: template
+    value_template: "{{ not known or ran >= 5 }}"
+#include only.txt
+  - action: ha2atv_notifications.send
+    data:
+      title: !input name
+      message: "[[finished]]"
+      icon: !input icon
+      apple_tv: !input apple_tv
+      graph: !input power
+      graph_length: "{{ now().timestamp() - began }}"
+      details: >-
+        {% set lines = [] %}
+        {% if known %}
+          {% set time = (ran // 60 ~ ' h ' if ran >= 60 else '') ~ ran % 60 ~ ' min' %}
+          {% set lines = lines + ['[[time]]: ' ~ time] %}
+        {% endif %}
+        {% if used >= 0 %}
+          {% set amount = '%.1f' | format(used) | replace('.', '[[decimal]]') %}
+          {% set lines = lines + ['[[energy]]: ' ~ amount ~ ' kWh'] %}
+          {% if price > 0 %}
+            {% set amount = '%.2f' | format(used * price) | replace('.', '[[decimal]]') %}
+            {% set lines = lines + ['[[cost]]: ' ~ [[money]]] %}
+          {% endif %}
+        {% endif %}
+        {{ lines | join('\n') }}

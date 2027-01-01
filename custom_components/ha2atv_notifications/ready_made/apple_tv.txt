@@ -1,0 +1,23 @@
+    apple_tv_section:
+      name: "[[tv]]"
+      icon: mdi:television
+      collapsed: true
+      input:
+        apple_tv:
+          name: "[[tv]]"
+          description: "[[tv_note]]"
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: ha2atv_notifications
+                  model: Apple TV
+        only:
+          name: "[[only]]"
+          description: "[[only_note]]"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [media_player, remote, switch, input_boolean, binary_sensor]

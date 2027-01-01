@@ -103,7 +103,30 @@
     "connection_note": "Nur nötig, wenn Apple TV und Home Assistant in getrennten Netzwerken sind:",
     "networks_help": "Getrennte Netzwerke und VLANs",
     "docker": "Docker-Netzwerkmodus",
-    "docker_note": "Ohne Host-Netzwerk kann Apple Home Home Assistant in Docker nicht erreichen. Den Netzwerkmodus des Containers auf host stellen und den Container neu starten."
+    "docker_note": "Ohne Host-Netzwerk kann Apple Home Home Assistant in Docker nicht erreichen. Den Netzwerkmodus des Containers auf host stellen und den Container neu starten.",
+    "quiet_hours": "Ruhezeiten",
+    "hold": "Benachrichtigungen zurückhalten",
+    "hold_note": "Dringende Benachrichtigungen erscheinen weiterhin",
+    "quiet_from": "Von",
+    "quiet_until": "Bis",
+    "quiet_after": "Am Ende der Ruhezeiten",
+    "quiet_after_note": "Kopien bleiben in den Benachrichtigungen von Home Assistant",
+    "ready_made": "Fertige Automatisierungen",
+    "ready_made_note": "Sensoren auswählen und speichern",
+    "set_up": "Einrichten",
+    "not_set_up": "Die Automatisierung ließ sich nicht öffnen. Prüfe die Verbindung zu Home Assistant und versuche es erneut.",
+    "appliance_finished": "Gerät fertig",
+    "appliance_finished_note": "Waschmaschine, Trockner oder Geschirrspüler, über einen Leistungssensor",
+    "low_batteries": "Schwache Batterien",
+    "low_batteries_note": "Eine Liste pro Tag, zur gewählten Uhrzeit",
+    "car_charged": "Auto geladen",
+    "car_charged_note": "Ladestand, Reichweite und Kosten",
+    "left_open": "Offen gelassen",
+    "left_open_note": "Gefrierschrank, Garage oder Fenster. Wiederholt, bis geschlossen",
+    "camera_picture": "Kamerabild",
+    "camera_picture_note": "Ein Bild, wenn eine Kamera jemanden sieht",
+    "reminder": "Erinnerung",
+    "reminder_note": "Deine Nachricht an den Tagen und Uhrzeiten deiner Wahl"
   },
   "entity": {
     "event": {
@@ -137,6 +160,14 @@
         "camera": {
           "name": "Kamera",
           "description": "Bild dieser Kamera beim Senden der Benachrichtigung."
+        },
+        "graph": {
+          "name": "Diagramm",
+          "description": "Jüngster Verlauf dieses Sensors beim Öffnen der Benachrichtigung."
+        },
+        "graph_length": {
+          "name": "Zeitraum des Diagramms",
+          "description": "Bis zu 24 Stunden vor der Benachrichtigung. Ohne Angabe 24 Stunden."
         },
         "icon": {
           "name": "Symbol",
@@ -220,6 +251,12 @@
         "opened": "Beim Öffnen",
         "notification": "In der Benachrichtigung",
         "off": "Aus"
+      }
+    },
+    "quiet_after": {
+      "options": {
+        "list": "Als Liste zeigen",
+        "none": "Nicht zeigen"
       }
     }
   },

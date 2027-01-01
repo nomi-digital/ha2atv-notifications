@@ -103,7 +103,30 @@
     "connection_note": "Needed only when Apple TV and Home Assistant are on separate networks:",
     "networks_help": "Separate networks and VLANs",
     "docker": "Docker network mode",
-    "docker_note": "Without host networking, Apple Home can’t reach Home Assistant in Docker. Set the container’s network mode to host, then restart it."
+    "docker_note": "Without host networking, Apple Home can’t reach Home Assistant in Docker. Set the container’s network mode to host, then restart it.",
+    "quiet_hours": "Quiet hours",
+    "hold": "Hold notifications",
+    "hold_note": "Urgent notifications still show",
+    "quiet_from": "From",
+    "quiet_until": "Until",
+    "quiet_after": "When quiet hours end",
+    "quiet_after_note": "Copies stay in Home Assistant’s Notifications",
+    "ready_made": "Ready-made automations",
+    "ready_made_note": "Choose your sensors and save",
+    "set_up": "Set up",
+    "not_set_up": "Could not open the automation. Check the connection to Home Assistant and try again.",
+    "appliance_finished": "Appliance finished",
+    "appliance_finished_note": "Washer, dryer or dishwasher, from a power sensor",
+    "low_batteries": "Low batteries",
+    "low_batteries_note": "One list a day, at a time you choose",
+    "car_charged": "Car charged",
+    "car_charged_note": "Charge level, range and cost",
+    "left_open": "Left open",
+    "left_open_note": "Freezer, garage or window. Repeats until closed",
+    "camera_picture": "Camera picture",
+    "camera_picture_note": "A picture when a camera sees someone",
+    "reminder": "Reminder",
+    "reminder_note": "Your message, on the days and times you choose"
   },
   "entity": {
     "event": {
@@ -137,6 +160,14 @@
         "camera": {
           "name": "Camera",
           "description": "Picture from this camera when the notification is sent."
+        },
+        "graph": {
+          "name": "Graph",
+          "description": "Recent history of this sensor when the notification is opened."
+        },
+        "graph_length": {
+          "name": "Graph period",
+          "description": "Up to 24 hours before the notification. 24 hours if left empty."
         },
         "icon": {
           "name": "Icon",
@@ -220,6 +251,12 @@
         "opened": "When opened",
         "notification": "In the notification",
         "off": "Off"
+      }
+    },
+    "quiet_after": {
+      "options": {
+        "list": "Show as a list",
+        "none": "Don’t show"
       }
     }
   },

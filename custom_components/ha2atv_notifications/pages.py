@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from .alert_queue import Alert
 from .const import DETAILS_IN_NOTIFICATION, DETAILS_OFF
 from .figures import draw_figures
+from .graph import Graph, draw_graph
 from .render import (
     _LINE,
     _MEDIUM,
@@ -48,6 +49,7 @@ _LONGEST_VALUE = 24
 _SHORTEST_NAME = 150  # In two columns, for names that have to be shortened.
 _MAX_CHARS = 2000
 _MOST_ON_PAGE = 1200  # A little over what fits in the smallest size.
+_MOST_LINES = 10  # In a long list of alerts.
 _BULLET = re.compile(r"[•\s]*(?:-\s*(?!\d))?")  # But not the minus of a number.
 _LIGHT = (235, 235, 240)
 _WHITE = (255, 255, 255)
@@ -59,35 +61,100 @@ def draw(
     details: str,
     picture: bytes | None = None,
     more: str = "",
+    graph: Graph | None = None,
 ) -> tuple[bytes, int, bytes | None]:
     """Draw as many alerts as fit, and the page they open to.
 
     `picture` is the camera picture of the first alert. An alert with more to see
     shows by itself, so that opening it is clear. `more` says that there is more.
+    `graph` is what the sensor of the first alert did.
     """
+    if alerts[0].others:
+        return _draw_held(alerts[0], look, more)
     if details == DETAILS_OFF:
-        picture = None
-        alerts = [replace(one, details=None, picture=None) for one in alerts]
+        picture = graph = None
+        alerts = [
+            replace(one, details=None, picture=None, graph=None) for one in alerts
+        ]
     first = alerts[0]
-    has_more = bool(first.details or picture)
+    has_more = bool(first.details or picture or graph)
     if has_more:
         alerts = alerts[:1]
         if details == DETAILS_IN_NOTIFICATION:
             if picture:
                 small = _camera_page(first, look, picture, small=True)
                 return jpeg(small), 1, jpeg(_page(first, look, picture))
-            has_more = False
+            has_more = bool(graph)
             text = "\n".join(part for part in (first.message, first.details) if part)
             alerts = [replace(first, message=text)]
     else:
-        those = (i for i, one in enumerate(alerts) if i and (one.details or one.picture))
+        those = (i for i, one in enumerate(alerts) if i and _by_itself(one))
         alerts = alerts[: next(those, len(alerts))]
     image, count, _ = draw_alerts(
         alerts, look, whole=True, more=more, has_more=has_more
     )
-    page = _list_page(alerts[:count], look) if count > 1 else _page(first, look, picture)
+    page = _list_page(alerts[:count], look) if count > 1 else _page(first, look, picture, graph)
     with Image.open(BytesIO(image)) as card:
         return image, count, jpeg(_in_shape(page, card.height, look))
+
+
+def _by_itself(alert: Alert) -> bool:
+    return bool(alert.details or alert.picture or alert.graph or alert.others)
+
+
+def _draw_held(alert: Alert, look: Look, more: str) -> tuple[bytes, int, bytes]:
+    """Draw alerts held for later: as a list, or how many there are if it is too long."""
+    others = list(alert.others or ())
+    image, count, _ = draw_alerts(others, look, whole=True, more=more)
+    if count == len(others):
+        page = _list_page(others, look)
+    else:
+        summary = replace(alert, others=None)
+        image, *_ = draw_alerts([summary], look, whole=True, more=more, has_more=True)
+        page = _long_list_page(others, look)
+    with Image.open(BytesIO(image)) as card:
+        return image, 1, jpeg(_in_shape(page, card.height, look))
+
+
+def _long_list_page(alerts: list[Alert], look: Look) -> Image.Image:
+    """Draw many alerts, each on one line, and how many more there are."""
+    image = Image.new("RGB", (WIDTH, HEIGHT), look.background)
+    draw = ImageDraw.Draw(image)
+    left_out = 0
+    if len(alerts) > _MOST_LINES:
+        left_out = len(alerts) - _MOST_LINES + 1
+        alerts = alerts[: _MOST_LINES - 1]
+    row = (_BOTTOM - _TOP) / (len(alerts) + bool(left_out))
+    size = min(44, int(row * 0.62))
+    tile = round(row * 0.76)
+    heavy, medium = _font(_SEMIBOLD, size), _font(_MEDIUM, size)
+    start = _LEFT + tile + 24
+    middle = _TOP + row / 2
+    for alert in alerts:
+        _paste_icon(image, alert, _LEFT, round(middle - tile / 2), tile, look)
+        room = _RIGHT - start
+        if alert.time:
+            wide = round(medium.getlength(alert.time))
+            _draw_lines(draw, [alert.time], medium, _RIGHT - wide, middle, look.time)
+            room -= wide + 32
+        title = clean(alert.title or "").replace("\n", " ")
+        message = clean(alert.message, _MAX_CHARS).replace("\n", " ") or look.fallback
+        spot = start
+        if title:
+            if heavy.getlength(title) > room:
+                title = _shorten(title, heavy, room)
+            _draw_lines(draw, [title], heavy, spot, middle, look.title)
+            wide = round(heavy.getlength(title) + size * 0.5)
+            spot += wide
+            room -= wide
+        if room > size * 3:
+            if medium.getlength(message) > room:
+                message = _shorten(message, medium, room)
+            _draw_lines(draw, [message], medium, spot, middle, look.message)
+        middle += row
+    if left_out:
+        _draw_lines(draw, [f"+{left_out}"], medium, start, middle, look.time)
+    return image
 
 
 def _in_shape(page: Image.Image, height: int, look: Look) -> Image.Image:
@@ -160,7 +227,7 @@ def _row(
     return words, whole
 
 
-def as_list(text: str) -> list[tuple[str, str]] | None:
+def as_list(text: str, least: int = 2) -> list[tuple[str, str]] | None:
     """Return the names and values of a list such as "Hall: 8%", or None."""
     rows = []
     for line in text.split("\n"):
@@ -168,10 +235,12 @@ def as_list(text: str) -> list[tuple[str, str]] | None:
         if not colon or not name or len(value) > _LONGEST_VALUE:
             return None
         rows.append((name.strip(), value.strip()))
-    return rows if len(rows) > 1 else None
+    return rows if len(rows) >= least else None
 
 
-def _page(alert: Alert, look: Look, picture: bytes | None) -> Image.Image:
+def _page(
+    alert: Alert, look: Look, picture: bytes | None, graph: Graph | None = None
+) -> Image.Image:
     if picture:
         return _camera_page(alert, look, picture)
     image = Image.new("RGB", (WIDTH, HEIGHT), look.background)
@@ -190,7 +259,7 @@ def _page(alert: Alert, look: Look, picture: bytes | None) -> Image.Image:
         room -= wide + 32
     # A short message goes under the title, which leaves more space for the details.
     beside = _TALL_TILE + 24 if look.icon_size else 0
-    under = bool(title and details and message) and _fits(message, 36, room - beside)
+    under = bool(title and (details or graph) and message) and _fits(message, 36, room - beside)
     if beside:
         tile = _TALL_TILE if under else _TILE
         _paste_icon(image, alert, _LEFT, _TOP, tile, look)
@@ -207,12 +276,14 @@ def _page(alert: Alert, look: Look, picture: bytes | None) -> Image.Image:
         message, head = "", _HEAD + 24
     draw.rectangle((_LEFT, head, _RIGHT, head + 1), fill=look.line)
     top = head + (36 if under else 20)
-    if message and details:
+    if message and (details or graph):
         font = _font(_MEDIUM, 40)
         lines = _first_lines(message, font, _RIGHT - _LEFT, 3)
         block = len(lines) * 40 * _LINE
         _draw_lines(draw, lines, font, _LEFT, top + block / 2, look.time)
         top += round(block) + 12
+    if graph and _draw_with_graph(image, alert, graph, details, top, look):
+        return image
     if rows := as_list(details):
         box = (_LEFT, top + 4, _RIGHT, _BOTTOM)
         if not draw_figures(image, alert, rows, box, look):
@@ -221,6 +292,28 @@ def _page(alert: Alert, look: Look, picture: bytes | None) -> Image.Image:
         largest = _LARGEST_TEXT if details else _LARGEST_ALONE
         _draw_text(draw, details or message or look.fallback, top, look, largest)
     return image
+
+
+def _draw_with_graph(
+    image: Image.Image, alert: Alert, graph: Graph, details: str, top: int, look: Look
+) -> bool:
+    """Draw a graph with the details, or return False if they need all the space."""
+    rows = as_list(details, 1) if details else []
+    lines = []
+    font = _font(_MEDIUM, 40)
+    if rows is None:
+        lines = _wrap(details, font, _RIGHT - _LEFT)
+        if len(lines) > 2:
+            return False
+    above = round(len(lines) * 40 * _LINE) + 12 if lines else 0
+    box = (_LEFT, top + 4 + above, _RIGHT, _BOTTOM)
+    if not draw_graph(image, alert, graph, rows or [], box, look):
+        return False
+    if lines:
+        middle = top + (above - 12) / 2
+        draw = ImageDraw.Draw(image)
+        _draw_lines(draw, lines, font, _LEFT, middle, look.message)
+    return True
 
 
 def _fits(text: str, size: int, width: int) -> bool:

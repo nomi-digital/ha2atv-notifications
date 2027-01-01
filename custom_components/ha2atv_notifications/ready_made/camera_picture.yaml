@@ -1,0 +1,69 @@
+blueprint:
+  name: "[[camera]]"
+  description: "[[camera_about]]"
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    motion:
+      name: "[[motion]]"
+      description: "[[motion_note]]"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+              device_class: [motion, occupancy, presence]
+    camera:
+      name: "[[camera_word]]"
+      selector:
+        entity:
+          filter:
+            - domain: camera
+    name:
+      name: "[[title]]"
+      default: "[[camera_word]]"
+      selector:
+        text:
+    message:
+      name: "[[message]]"
+      default: "[[person_seen]]"
+      selector:
+        text:
+    pause:
+      name: "[[pause]]"
+      description: "[[pause_note]]"
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+#include apple_tv.txt
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input motion
+    from: "off"
+    to: "on"
+
+variables:
+  only: !input only
+
+conditions:
+#include only.txt
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: !input name
+      message: !input message
+      icon: mdi:cctv
+      camera: !input camera
+      apple_tv: !input apple_tv
+  - delay:
+      minutes: !input pause

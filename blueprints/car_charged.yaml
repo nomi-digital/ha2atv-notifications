@@ -1,0 +1,145 @@
+blueprint:
+  name: "Car charged on Apple TV"
+  description: "Notification when the car stops charging. Opens to the charge level, range and cost."
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    name:
+      name: "Car"
+      description: "Title on Apple TV"
+      default: "Car"
+      selector:
+        text:
+    charging:
+      name: "Charging sensor"
+      description: "On while the car charges"
+      selector:
+        entity:
+          filter:
+            - domain: [binary_sensor, switch, input_boolean]
+    battery:
+      name: "Battery sensor"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: battery
+    range:
+      name: "Range sensor"
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: distance
+    cost_section:
+      name: "Energy and cost"
+      icon: mdi:cash
+      collapsed: true
+      input:
+        energy:
+          name: "Energy added sensor"
+          description: "Energy of this charge, not the total"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: energy
+        price:
+          name: "Price per kWh"
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 100
+              step: any
+              mode: box
+        currency:
+          name: "Currency symbol"
+          default: "$"
+          selector:
+            text:
+    apple_tv_section:
+      name: "Apple TV"
+      icon: mdi:television
+      collapsed: true
+      input:
+        apple_tv:
+          name: "Apple TV"
+          description: "Every Apple TV if left empty"
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: ha2atv_notifications
+                  model: Apple TV
+        only:
+          name: "Only while this is on"
+          description: "Such as the TV or an amplifier"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [media_player, remote, switch, input_boolean, binary_sensor]
+
+mode: single
+
+triggers:
+  - trigger: state
+    entity_id: !input charging
+    from: "on"
+    to: "off"
+    for:
+      minutes: 1
+
+variables:
+  battery: !input battery
+  range: !input range
+  energy: !input energy
+  price: !input price
+  currency: !input currency
+  only: !input only
+  ran: >-
+    {{ ((trigger.to_state.last_changed - trigger.from_state.last_changed)
+       .total_seconds() / 60) | round | int }}
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ not only or states(only) not in
+         ['off', 'standby', 'unavailable', 'unknown'] }}
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: !input name
+      message: "Charging finished"
+      icon: mdi:ev-station
+      color: green
+      apple_tv: !input apple_tv
+      details: >-
+        {% set lines = [] %}
+        {% if has_value(battery) %}
+          {% set lines = lines + ['Battery: ' ~ states(battery) | float(0) | round | int ~ '%'] %}
+        {% endif %}
+        {% if range and has_value(range) %}
+          {% set lines = lines + ['Range: ' ~ states(range) | float(0) | round | int
+             ~ ' ' ~ state_attr(range, 'unit_of_measurement')] %}
+        {% endif %}
+        {% if energy and has_value(energy) %}
+          {% set used = states(energy) | float(0)
+             / (1000 if state_attr(energy, 'unit_of_measurement') == 'Wh' else 1) %}
+          {% set amount = '%.1f' | format(used) | replace('.', '.') %}
+          {% set lines = lines + ['Energy added: ' ~ amount ~ ' kWh'] %}
+          {% if price > 0 %}
+            {% set amount = '%.2f' | format(used * price) | replace('.', '.') %}
+            {% set lines = lines + ['Cost: ' ~ currency ~ amount] %}
+          {% endif %}
+        {% endif %}
+        {% set time = (ran // 60 ~ ' h ' if ran >= 60 else '') ~ ran % 60 ~ ' min' %}
+        {% set lines = lines + ['Charging time: ' ~ time] %}
+        {{ lines | join('\n') }}

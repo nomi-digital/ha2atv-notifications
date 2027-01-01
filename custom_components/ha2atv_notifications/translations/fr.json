@@ -103,7 +103,30 @@
     "connection_note": "Nécessaire uniquement si l’Apple TV et Home Assistant sont sur des réseaux distincts :",
     "networks_help": "Réseaux séparés et VLAN",
     "docker": "Mode réseau de Docker",
-    "docker_note": "Sans le réseau de l’hôte, Apple Home ne peut pas accéder à Home Assistant dans Docker. Réglez le mode réseau du conteneur sur host, puis redémarrez-le."
+    "docker_note": "Sans le réseau de l’hôte, Apple Home ne peut pas accéder à Home Assistant dans Docker. Réglez le mode réseau du conteneur sur host, puis redémarrez-le.",
+    "quiet_hours": "Heures calmes",
+    "hold": "Retenir les notifications",
+    "hold_note": "Les notifications urgentes s’affichent toujours",
+    "quiet_from": "De",
+    "quiet_until": "À",
+    "quiet_after": "À la fin des heures calmes",
+    "quiet_after_note": "Les copies restent dans les notifications de Home Assistant",
+    "ready_made": "Automatisations prêtes à l’emploi",
+    "ready_made_note": "Choisissez vos capteurs et enregistrez",
+    "set_up": "Configurer",
+    "not_set_up": "Impossible d’ouvrir l’automatisation. Vérifiez la connexion à Home Assistant et réessayez.",
+    "appliance_finished": "Appareil terminé",
+    "appliance_finished_note": "Lave-linge, sèche-linge ou lave-vaisselle, avec un capteur de puissance",
+    "low_batteries": "Piles faibles",
+    "low_batteries_note": "Une liste par jour, à l’heure de votre choix",
+    "car_charged": "Voiture chargée",
+    "car_charged_note": "Niveau de charge, autonomie et coût",
+    "left_open": "Resté ouvert",
+    "left_open_note": "Congélateur, garage ou fenêtre. Se répète jusqu’à la fermeture",
+    "camera_picture": "Image de la caméra",
+    "camera_picture_note": "Une image lorsqu’une caméra voit quelqu’un",
+    "reminder": "Rappel",
+    "reminder_note": "Votre message, aux jours et heures de votre choix"
   },
   "entity": {
     "event": {
@@ -137,6 +160,14 @@
         "camera": {
           "name": "Caméra",
           "description": "Image de cette caméra à l’envoi de la notification."
+        },
+        "graph": {
+          "name": "Graphique",
+          "description": "Historique récent de ce capteur à l’ouverture de la notification."
+        },
+        "graph_length": {
+          "name": "Période du graphique",
+          "description": "Jusqu’à 24 heures avant la notification. 24 heures si le champ est vide."
         },
         "icon": {
           "name": "Icône",
@@ -220,6 +251,12 @@
         "opened": "À l’ouverture",
         "notification": "Dans la notification",
         "off": "Masqués"
+      }
+    },
+    "quiet_after": {
+      "options": {
+        "list": "Afficher en liste",
+        "none": "Ne pas afficher"
       }
     }
   },

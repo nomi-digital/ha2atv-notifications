@@ -1,0 +1,99 @@
+blueprint:
+  name: "Low batteries on Apple TV"
+  description: "One list a day of batteries running low, lowest first. No notification when all are above the level."
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    at:
+      name: "Time"
+      default: "18:00:00"
+      selector:
+        time:
+    level:
+      name: "Battery below"
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 99
+          unit_of_measurement: "%"
+    leave_out:
+      name: "Leave out"
+      description: "Batteries you don’t want listed, such as a phone"
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: sensor
+              device_class: battery
+    apple_tv_section:
+      name: "Apple TV"
+      icon: mdi:television
+      collapsed: true
+      input:
+        apple_tv:
+          name: "Apple TV"
+          description: "Every Apple TV if left empty"
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: ha2atv_notifications
+                  model: Apple TV
+        only:
+          name: "Only while this is on"
+          description: "Such as the TV or an amplifier"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [media_player, remote, switch, input_boolean, binary_sensor]
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input at
+
+variables:
+  level: !input level
+  leave_out: !input leave_out
+  only: !input only
+  low: >-
+    {% set found = namespace(rows=[]) %}
+    {% for one in states.sensor
+       if one.attributes.device_class == 'battery'
+       and one.entity_id not in leave_out
+       and one.state | is_number
+       and one.state | float < level %}
+      {% set name = one.name | regex_replace('(?i)[ -]*(battery( level)?)$', '') %}
+      {% set found.rows = found.rows + [[one.state | float | round | int, name or one.name]] %}
+    {% endfor %}
+    {{ found.rows | sort }}
+
+conditions:
+  - condition: template
+    value_template: "{{ low | count > 0 }}"
+  - condition: template
+    value_template: >-
+      {{ not only or states(only) not in
+         ['off', 'standby', 'unavailable', 'unknown'] }}
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: "Batteries"
+      message: "{{ low | count }} running low"
+      icon: mdi:battery-alert
+      color: orange
+      apple_tv: !input apple_tv
+      details: >-
+        {% set lines = namespace(all=[]) %}
+        {% for percent, name in low %}
+          {% set lines.all = lines.all + [name ~ ': ' ~ percent ~ '%'] %}
+        {% endfor %}
+        {{ lines.all | join('\n') }}

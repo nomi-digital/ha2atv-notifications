@@ -159,6 +159,8 @@ def _size(rows: Rows, largest: int, width: float) -> int | None:
 def _draw_tiles(image: Image.Image, rows: Rows, box: Box, look: Look) -> bool:
     if len(rows) > MOST:
         return False
+    if len(rows) == 3 and _draw_first_large(image, rows, box, look):
+        return True
     left, top, right, bottom = box
     across = 2 if len(rows) in (2, 4) else 3
     lines = [rows[at : at + across] for at in range(0, len(rows), across)]
@@ -174,6 +176,31 @@ def _draw_tiles(image: Image.Image, rows: Rows, box: Box, look: Look) -> bool:
             _name(image, name, start + 28, top + 44, look)
             _draw_value(image, value, start + 28, top + tall - 30, size, look)
         top += tall + _GAP
+    return True
+
+
+def _draw_first_large(image: Image.Image, rows: Rows, box: Box, look: Look) -> bool:
+    """Draw the first of three values large, with the other two beside it."""
+    left, top, right, bottom = box
+    wide = round((right - left - _GAP) * 0.58)
+    tall = (bottom - top - _GAP) // 2
+    beside = left + wide + _GAP
+    first = _size(rows[:1], min(150, round((bottom - top) * 0.44)), wide - 72)
+    most = min(76, round((tall - 88) / _CAPITAL))
+    size = _size(rows[1:], most, right - beside - 56)
+    if not first or not size or first < size:
+        return False
+    fill = _mix(look, 0.07)
+    _panel(image, (left, top, left + wide, bottom), 28, fill)
+    _name(image, rows[0][0], left + 36, top + 52, look)
+    # In the middle of the space under its name.
+    baseline = (top + 76 + bottom) / 2 + first * _CAPITALS - 12
+    _draw_value(image, rows[0][1], left + 36, baseline, first, look)
+    for index, (name, value) in enumerate(rows[1:]):
+        above = top + index * (tall + _GAP)
+        _panel(image, (beside, above, right, above + tall), 28, fill)
+        _name(image, name, beside + 28, above + 44, look)
+        _draw_value(image, value, beside + 28, above + tall - 32, size, look)
     return True
 
 
@@ -278,9 +305,11 @@ def _draw_ring(
     return True
 
 
-def _rows_size(rows: Rows, width: float) -> tuple[int, int] | None:
+def _rows_size(
+    rows: Rows, width: float, largest: int = 68, smallest: int = _SMALLEST
+) -> tuple[int, int] | None:
     """Return the sizes at which each name fits on one line with its value."""
-    for size in range(68, _SMALLEST - 1, -2):
+    for size in range(largest, smallest - 1, -2):
         names = _font(_MEDIUM, small := round(size * 0.65))
         if all(
             names.getlength(name) + 40 + _spaced(value, size)[3] <= width

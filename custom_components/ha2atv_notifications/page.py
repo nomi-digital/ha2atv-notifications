@@ -21,6 +21,8 @@ from .const import (
     CONF_ICON_COLOR,
     CONF_ICON_SIZE,
     CONF_KEEP_COPY,
+    CONF_QUIET_AFTER,
+    CONF_QUIET_HOURS,
     CONF_SHOW_NOTIFICATIONS,
     CONF_SHOW_SIGN_INS,
     CONF_TEXT_SIZE,
@@ -30,11 +32,16 @@ from .const import (
     DETAILS_OPENED,
     DOMAIN,
     MAX_DOOR_NOTE_LENGTH,
+    QUIET_AFTER_LIST,
+    QUIET_AFTER_NONE,
+    QUIET_TIMES,
 )
+from .ready_made import NAMES, ready_made
 from .render import BACKGROUNDS, ICON_SIZES, TEXT_SIZES, TILE_COLORS
 from .screen import AlertScreen
 from .words import DOOR_NOTE
 
+_TIME = r"^([01]\d|2[0-3]):[0-5]\d$"
 _FOLDER = Path(__file__).parent / "frontend"
 _URL = f"/{DOMAIN}/settings.js"
 _FILE = _FOLDER / "settings.js"
@@ -51,6 +58,8 @@ CHOICES: dict[str, list[Any]] = {
     CONF_SHOW_NOTIFICATIONS: [True, False],
     CONF_SHOW_SIGN_INS: [True, False],
     CONF_KEEP_COPY: [True, False],
+    CONF_QUIET_HOURS: [False, True],
+    CONF_QUIET_AFTER: [QUIET_AFTER_LIST, QUIET_AFTER_NONE],
 }
 # The note is on for new setups, which save it, and off for those from before 1.2.
 NEW: dict[str, Any] = {CONF_DOOR_NOTE: False}
@@ -67,6 +76,7 @@ async def async_setup_page(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_preview)
     websocket_api.async_register_command(hass, _ws_test)
     websocket_api.async_register_command(hass, _ws_connection)
+    websocket_api.async_register_command(hass, _ws_ready_made)
 
 
 async def async_add_page(hass: HomeAssistant) -> None:
@@ -120,6 +130,7 @@ def _ws_settings(
                     key: options.get(key, NEW.get(key, some[0]))
                     for key, some in CHOICES.items()
                 },
+                **{key: options.get(key, usual) for key, usual in QUIET_TIMES.items()},
                 CONF_DOOR_NOTE_TEXT: options.get(CONF_DOOR_NOTE_TEXT) or DOOR_NOTE,
             },
             "door_note": {"text": DOOR_NOTE, "longest": MAX_DOOR_NOTE_LENGTH},
@@ -141,6 +152,7 @@ def _ws_settings(
             probatio.Optional(CONF_DOOR_NOTE_TEXT): probatio.All(
                 str, probatio.Length(max=MAX_DOOR_NOTE_LENGTH)
             ),
+            **{probatio.Optional(key): probatio.Match(_TIME) for key in QUIET_TIMES},
         },
     }
 )
@@ -228,3 +240,21 @@ async def _ws_connection(
     if (screen := _screen(hass, connection, msg)) is None:
         return
     connection.send_result(msg["id"], await async_connection(hass, screen.entry))
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/ready_made",
+        probatio.Required("name"): probatio.In(NAMES),
+        probatio.Required("language"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_ready_made(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return a ready-made automation, for the page to add to Home Assistant."""
+    yaml = await hass.async_add_executor_job(ready_made, msg["name"], msg["language"])
+    path = f"{DOMAIN}/{msg['name']}.yaml"
+    connection.send_result(msg["id"], {"path": path, "yaml": yaml})

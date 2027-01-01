@@ -1,5 +1,6 @@
 """HA2ATV Notifications: shows Home Assistant messages on Apple TV as a doorbell pop-up."""
 
+from datetime import timedelta
 import logging
 
 import probatio
@@ -22,6 +23,7 @@ from homeassistant.helpers import (
     entity_registry as er,
 )
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 
 from .alert_queue import Alert
 from .automations import async_follow_automations
@@ -39,6 +41,7 @@ from .screen import (
     AlertScreen,
     Doorbell,
     categories_store,
+    held_store,
     kept_tvs,
     remove_files,
     waiting_store,
@@ -60,8 +63,12 @@ ATTR_URGENT = "urgent"
 ATTR_REPEAT = "repeat"
 ATTR_DETAILS = "details"
 ATTR_CAMERA = "camera"
+ATTR_GRAPH = "graph"
+ATTR_GRAPH_LENGTH = "graph_length"
 URGENT_ICON = "mdi:alert"
 URGENT_COLOR = "red"
+SHORTEST_GRAPH = timedelta(minutes=1)
+LONGEST_GRAPH = timedelta(days=1)
 SEND_SCHEMA = probatio.Schema(
     {
         probatio.Required(ATTR_MESSAGE): cv.string,
@@ -74,6 +81,10 @@ SEND_SCHEMA = probatio.Schema(
         probatio.Optional(ATTR_REPEAT, default=False): cv.boolean,
         probatio.Optional(ATTR_DETAILS): cv.string,
         probatio.Optional(ATTR_CAMERA): cv.entity_domain(["camera", "image"]),
+        probatio.Optional(ATTR_GRAPH): cv.entity_domain("sensor"),
+        probatio.Optional(ATTR_GRAPH_LENGTH, default=LONGEST_GRAPH): probatio.All(
+            cv.time_period, probatio.Clamp(min=SHORTEST_GRAPH, max=LONGEST_GRAPH)
+        ),
     }
 )
 STOP_REPEATING_SCHEMA = probatio.Schema({probatio.Optional(ATTR_TITLE): cv.string})
@@ -86,7 +97,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         repeat = call.data[ATTR_REPEAT]
         urgent = call.data[ATTR_URGENT] or repeat  # Only urgent ones repeat.
         camera = call.data.get(ATTR_CAMERA)
-        await _async_check_may_see(hass, call, camera)
+        graph = call.data.get(ATTR_GRAPH)
+        await _async_check_may_see(hass, call, camera, graph)
+        now = dt_util.utcnow()
         entries: list[AlertsConfigEntry] = hass.config_entries.async_entries(DOMAIN)
         for entry in entries:
             if entry.state is ConfigEntryState.LOADED:
@@ -99,6 +112,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                         urgent=urgent,
                         repeat=repeat,
                         details=call.data.get(ATTR_DETAILS),
+                        graph=graph,
+                        graph_from=(now - call.data[ATTR_GRAPH_LENGTH]).timestamp(),
+                        graph_to=now.timestamp(),
                     ),
                     category=call.data.get(ATTR_CATEGORY),
                     context=call.context,
@@ -126,18 +142,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def _async_check_may_see(
-    hass: HomeAssistant, call: ServiceCall, camera: str | None
+    hass: HomeAssistant, call: ServiceCall, *entity_ids: str | None
 ) -> None:
-    """Refuse a camera that the person who runs the action may not see."""
-    if camera is None or call.context.user_id is None:
+    """Refuse a camera or sensor that the person who runs the action may not see."""
+    wanted = [entity_id for entity_id in entity_ids if entity_id]
+    if not wanted or call.context.user_id is None:
         return
     user = await hass.auth.async_get_user(call.context.user_id)
     if user is None:
-        raise UnknownUser(context=call.context, entity_id=camera)
-    if not user.permissions.check_entity(camera, POLICY_READ):
-        raise Unauthorized(
-            context=call.context, entity_id=camera, permission=POLICY_READ
-        )
+        raise UnknownUser(context=call.context, entity_id=wanted[0])
+    for entity_id in wanted:
+        if not user.permissions.check_entity(entity_id, POLICY_READ):
+            raise Unauthorized(
+                context=call.context, entity_id=entity_id, permission=POLICY_READ
+            )
 
 
 def _chosen_tvs(
@@ -180,11 +198,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlertsConfigEntry) -> bo
 
 
 async def _async_entry_changed(hass: HomeAssistant, entry: AlertsConfigEntry) -> None:
-    """Start again when an Apple TV was added, renamed or removed."""
+    """Start again when an Apple TV changed, and follow new quiet hours."""
     used = {tv: doorbell.title for tv, doorbell in entry.runtime_data.tvs.items()}
     now = {tv.subentry_id: tv.title for tv in entry.subentries.values()}
     if used != now:
         hass.config_entries.async_schedule_reload(entry.entry_id)
+    else:
+        entry.runtime_data.follow_quiet_hours()
 
 
 async def _async_forget_removed_tvs(
@@ -227,6 +247,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: AlertsConfigEntry) -> N
         await waiting_store(hass, tv).async_remove()
     await waiting_store(hass).async_remove()
     await categories_store(hass).async_remove()
+    await held_store(hass).async_remove()
     await hass.async_add_executor_job(remove_files, hass)
 
 

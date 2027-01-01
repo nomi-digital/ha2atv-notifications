@@ -17,6 +17,16 @@ const ROWS = {
     ["keep_copy", "keep_copy_note"],
   ],
 };
+/* Each ready-made automation, with its icon and color. */
+const READY = {
+  appliance_finished: ["mdi:washing-machine", "blue"],
+  low_batteries: ["mdi:battery-alert", "orange"],
+  car_charged: ["mdi:ev-station", "green"],
+  left_open: ["mdi:fridge-alert", "red"],
+  camera_picture: ["mdi:cctv", "blue"],
+  reminder: ["mdi:clock-outline", "purple"],
+};
+const BLUEPRINTS = "/config/blueprint/dashboard";
 const HELP = "https://ha2atv.info/notifications/#help";
 const NETWORKS =
   "https://github.com/nomi-digital/ha2atv-notifications/blob/main/docs/guide.md#separate-networks-and-vlans";
@@ -35,6 +45,36 @@ async function reaches(address) {
     return false;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/* Finds an element in the page, also inside other components. */
+function find(tag, root = document) {
+  const found = root.querySelector(tag);
+  if (found) return found;
+  for (const some of root.querySelectorAll("*")) {
+    const inside = some.shadowRoot && find(tag, some.shadowRoot);
+    if (inside) return inside;
+  }
+  return undefined;
+}
+
+function visit(path) {
+  history.pushState(null, "", path);
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+}
+
+/* Opens a new automation from Home Assistant's list of blueprints, as a click on its row
+   does. If that list ever changes, it stays open and the row is still there to click. */
+async function choose(path) {
+  const id = `automation/${path}`;
+  for (let tries = 0; tries < 50 && location.pathname === BLUEPRINTS; tries++) {
+    const table = find("hass-tabs-subpage-data-table");
+    if (table?.data?.some((row) => row.fullpath === id)) {
+      table.dispatchEvent(new CustomEvent("row-click", { detail: { id } }));
+      return;
+    }
+    await new Promise((done) => setTimeout(done, 100));
   }
 }
 
@@ -255,6 +295,53 @@ const STYLE = `
   .swatches span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: #fff; }
   .swatches svg { opacity: 0; }
   .swatches input:checked + span svg { opacity: 1; }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 16px; }
+  .times label { font-size: 14px; color: var(--secondary-text-color); }
+  .times input {
+    position: static;
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 8px 12px;
+    border: 1px solid var(--secondary-text-color);
+    border-radius: 10px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    color-scheme: light;
+    font: inherit;
+    font-size: 16px;
+    opacity: 1;
+  }
+  .dark .times input { color-scheme: dark; }
+  .times[hidden], .times[hidden] + fieldset { display: none; }
+  .times + fieldset { border-top: 1px solid var(--divider-color); }
+  .ready .lead { margin: 0; padding: 4px 16px 0; font-size: 14px; color: var(--secondary-text-color); }
+  .ready .status { margin: 0; padding: 0 16px 16px; }
+  .ready .status:empty { display: none; }
+  .ready ul { list-style: none; margin: 8px 0 0; padding: 0 16px; }
+  .ready li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 0; }
+  .ready li + li { border-top: 1px solid var(--divider-color); }
+  .ready li > div { flex: 1; min-width: 0; }
+  .ready b { display: block; font-weight: 500; }
+  .ready small { display: block; font-size: 14px; color: var(--secondary-text-color); }
+  .tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    color: #fff;
+    --mdc-icon-size: 22px;
+  }
+  .ready button {
+    flex: none;
+    padding: 8px 16px;
+    border: 1px solid var(--divider-color);
+    background: none;
+    color: var(--primary-color);
+  }
   .pairing { grid-column: 1 / -1; }
   .pairing > div, .pairing summary { padding: 16px; }
   .pairing summary { cursor: pointer; list-style: none; }
@@ -306,6 +393,7 @@ const STYLE = `
     main { grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 600px; padding-top: 16px; }
     /* Only the picture stays in view while the settings scroll under it. */
     .column, .preview { display: contents; }
+    .ready { order: 1; }
     .screen {
       position: sticky;
       top: calc(var(--header-height, 56px) + 8px);
@@ -428,8 +516,7 @@ class AlertsSettings extends HTMLElement {
     back.addEventListener("click", (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      history.pushState(null, "", back.getAttribute("href"));
-      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      visit(back.getAttribute("href"));
     });
 
     this.picture = element("img", { alt: "" });
@@ -488,8 +575,8 @@ class AlertsSettings extends HTMLElement {
       element(
         "main",
         {},
-        element("div", { className: "column" }, preview),
-        element("div", { className: "column" }, ...groups, this.#categories()),
+        element("div", { className: "column" }, preview, this.#readyMade()),
+        element("div", { className: "column" }, ...groups, this.#quietHours(), this.#categories()),
       ),
     );
     this.shadowRoot.append(page);
@@ -687,6 +774,82 @@ class AlertsSettings extends HTMLElement {
     return card;
   }
 
+  #quietHours() {
+    const { settings } = this.data;
+    const card = element(
+      "section",
+      { className: "card group" },
+      element("h2", { textContent: this.#text("quiet_hours") }),
+    );
+    const list = element("div", { className: "switches" });
+    const input = this.#toggle(list, this.#text("hold"), settings.quiet_hours, this.#text("hold_note"));
+    input.name = "quiet_hours";
+    const times = element("div", { className: "times", hidden: !settings.quiet_hours });
+    for (const setting of ["quiet_from", "quiet_until"]) {
+      const time = element("input", { type: "time", name: setting, value: settings[setting] });
+      // A time typed digit by digit changes several times, so it is kept once it is complete.
+      time.addEventListener("blur", () => {
+        if (!time.value) time.value = this.data.settings[setting];
+        else if (time.value !== this.data.settings[setting]) this.#save(setting, time.value);
+      });
+      times.append(element("label", {}, this.#text(setting), time));
+    }
+    this.quietTimes = times;
+    input.addEventListener("change", () => this.#save("quiet_hours", input.checked));
+    card.append(list, times, this.#row("quiet_after", "quiet_after_note"));
+    return card;
+  }
+
+  #readyMade() {
+    const list = element("ul");
+    const status = element("p", { className: "status error" });
+    status.setAttribute("role", "status");
+    for (const [name, [image, color]] of Object.entries(READY)) {
+      const tile = element("span", { className: "tile" }, element("ha-icon", { icon: image }));
+      tile.style.background = this.data.colors[color];
+      const button = element("button", { type: "button", textContent: this.#text("set_up") });
+      button.setAttribute("aria-label", `${this.#text("set_up")}: ${this.#text(name)}`);
+      button.addEventListener("click", async () => {
+        status.textContent = "";
+        try {
+          await this.#setUp(name);
+        } catch (error) {
+          console.error("HA2ATV Notifications:", error);
+          status.textContent = this.#text("not_set_up");
+        }
+      });
+      const words = element(
+        "div",
+        {},
+        element("b", { textContent: this.#text(name) }),
+        element("small", { textContent: this.#text(`${name}_note`) }),
+      );
+      list.append(element("li", {}, tile, words, button));
+    }
+    return element(
+      "section",
+      { className: "card group ready" },
+      element("h2", { textContent: this.#text("ready_made") }),
+      element("p", { className: "lead", textContent: this.#text("ready_made_note") }),
+      list,
+      status,
+    );
+  }
+
+  /* Adds the automation to Home Assistant's blueprints, and opens a new one made from it. */
+  async #setUp(name) {
+    const { language } = this.#hass;
+    const { path, yaml } = await this.#ask("ready_made", { name, language });
+    try {
+      await this.#hass.callWS({ type: "blueprint/save", domain: "automation", path, yaml });
+    } catch (error) {
+      // The one already there may have the owner's own changes, so it stays.
+      if (error?.code !== "already_exists") throw error;
+    }
+    visit(BLUEPRINTS);
+    await choose(path);
+  }
+
   #toggle(list, name, on, note) {
     const input = element("input", { type: "checkbox", checked: on });
     input.setAttribute("role", "switch");
@@ -805,13 +968,14 @@ class AlertsSettings extends HTMLElement {
       .then(() => {
         this.data.settings[setting] = value;
         if (setting === "door_note") this.noteText.hidden = !value;
+        if (setting === "quiet_hours") this.quietTimes.hidden = !value;
         this.#redraw();
       })
       .catch((error) => {
         this.#fail(error, "failed");
         const kept = String(this.data.settings[setting]);
         for (const input of this.shadowRoot.querySelectorAll(`input[name="${setting}"]`))
-          if (input.type === "text") {
+          if (["text", "time"].includes(input.type)) {
             // Words typed since then are still waiting to be saved.
             if (input.value === value) input.value = kept;
           } else if (input.type === "checkbox") input.checked = this.data.settings[setting];

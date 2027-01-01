@@ -1,8 +1,9 @@
 """Decides when each alert is shown, so close-together alerts are never lost."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 import logging
+from typing import Any
 
 from .const import MAX_WAITING
 
@@ -23,6 +24,19 @@ class Alert:
     repeat: bool = False  # Shows again until someone closes it.
     details: str | None = None  # More to read when it is opened.
     picture: str | None = None  # The key of a camera picture kept with it.
+    graph: str | None = None  # The id of a sensor to draw when it is opened.
+    graph_from: float = 0  # In seconds since 1970, like `sent`.
+    graph_to: float = 0
+    others: tuple[Alert, ...] | None = None  # Those that this one stands for.
+
+
+def saved_alert(saved: dict[str, Any]) -> Alert:
+    """Return an alert as it was. A later version may have saved more than this knows."""
+    known = {field.name for field in fields(Alert)}
+    kept = {key: value for key, value in saved.items() if key in known}
+    if others := kept.get("others"):
+        kept["others"] = tuple(saved_alert(one) for one in others)
+    return Alert(**kept)
 
 
 class AlertQueue:

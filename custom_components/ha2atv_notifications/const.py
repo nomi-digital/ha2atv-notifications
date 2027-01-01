@@ -19,6 +19,13 @@ DETAILS_IN_NOTIFICATION: Final = "notification"
 DETAILS_OFF: Final = "off"
 CONF_DOOR_NOTE: Final = "door_note"
 CONF_DOOR_NOTE_TEXT: Final = "door_note_text"
+CONF_QUIET_HOURS: Final = "quiet_hours"
+CONF_QUIET_FROM: Final = "quiet_from"
+CONF_QUIET_UNTIL: Final = "quiet_until"
+CONF_QUIET_AFTER: Final = "quiet_after"
+QUIET_AFTER_LIST: Final = "list"
+QUIET_AFTER_NONE: Final = "none"
+QUIET_TIMES: Final = {CONF_QUIET_FROM: "22:00", CONF_QUIET_UNTIL: "07:00"}
 CONF_HOMEKIT_ENTRY_ID: Final = "homekit_entry_id"
 # The HomeKit Bridge entry made for each Apple TV that has a doorbell of its own.
 CONF_TV_HOMEKIT_ENTRY_IDS: Final = "tv_homekit_entry_ids"
@@ -49,6 +56,7 @@ MAX_MESSAGE_LENGTH: Final = 2000  # More than fits on screen.
 MAX_TITLE_LENGTH: Final = 200
 # A camera that answers late must not hold up the notification.
 CAMERA_TIMEOUT_SECONDS: Final = 5
+HISTORY_TIMEOUT_SECONDS: Final = 5
 MAX_COPIES: Final = 100
 # Fired for each notification, for Activity.
 EVENT_SHOWN: Final = f"{DOMAIN}_shown"

@@ -1,0 +1,72 @@
+blueprint:
+  name: "[[reminder]]"
+  description: "[[reminder_about]]"
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    message:
+      name: "[[message]]"
+      default: "[[reminder_example]]"
+      selector:
+        text:
+    title:
+      name: "[[title]]"
+      default: "[[reminder_word]]"
+      selector:
+        text:
+    icon:
+      name: "[[icon]]"
+      default: mdi:clock-outline
+      selector:
+        icon:
+    at:
+      name: "[[time_of_day]]"
+      default: "19:00:00"
+      selector:
+        time:
+    days:
+      name: "[[days]]"
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: "[[mon]]"
+              value: mon
+            - label: "[[tue]]"
+              value: tue
+            - label: "[[wed]]"
+              value: wed
+            - label: "[[thu]]"
+              value: thu
+            - label: "[[fri]]"
+              value: fri
+            - label: "[[sat]]"
+              value: sat
+            - label: "[[sun]]"
+              value: sun
+#include apple_tv.txt
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input at
+
+variables:
+  only: !input only
+
+conditions:
+  - condition: time
+    weekday: !input days
+#include only.txt
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: !input title
+      message: !input message
+      icon: !input icon
+      apple_tv: !input apple_tv

@@ -1,0 +1,98 @@
+blueprint:
+  name: "Left open on Apple TV"
+  description: "Urgent notification when a freezer, garage or window stays open."
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    sensors:
+      name: "Sensors"
+      description: "Each sensor’s name is the title on Apple TV"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+              device_class: [door, garage_door, opening, window]
+            - domain: cover
+    minutes:
+      name: "Open for"
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+    repeat:
+      name: "Repeat until closed"
+      description: "Every minute for up to 30 minutes, or until opened or closed on Apple TV"
+      default: true
+      selector:
+        boolean:
+    apple_tv_section:
+      name: "Apple TV"
+      icon: mdi:television
+      collapsed: true
+      input:
+        apple_tv:
+          name: "Apple TV"
+          description: "Every Apple TV if left empty"
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: ha2atv_notifications
+                  model: Apple TV
+        only:
+          name: "Only while this is on"
+          description: "Such as the TV or an amplifier"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [media_player, remote, switch, input_boolean, binary_sensor]
+
+mode: parallel
+max: 20
+
+triggers:
+  - trigger: state
+    entity_id: !input sensors
+    to:
+      - "on"
+      - open
+    for:
+      minutes: !input minutes
+
+variables:
+  minutes: !input minutes
+  repeat: !input repeat
+  only: !input only
+  name: "{{ trigger.to_state.name }}"
+  sensor: "{{ trigger.entity_id }}"
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ not only or states(only) not in
+         ['off', 'standby', 'unavailable', 'unknown'] }}
+
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: "{{ name }}"
+      message: "Open for {{ minutes }} min"
+      urgent: true
+      repeat: !input repeat
+      apple_tv: !input apple_tv
+  - condition: template
+    value_template: "{{ repeat }}"
+  # Notifications repeat for up to 30 minutes.
+  - wait_template: "{{ states(sensor) not in ['on', 'open'] }}"
+    timeout:
+      minutes: 31
+  - action: ha2atv_notifications.stop_repeating
+    data:
+      title: "{{ name }}"

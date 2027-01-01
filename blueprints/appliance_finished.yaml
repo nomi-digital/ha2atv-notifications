@@ -1,0 +1,179 @@
+blueprint:
+  name: "Appliance finished on Apple TV"
+  description: "Notification when a washer, dryer or dishwasher stops using power. Opens to a graph with the time, energy and cost."
+  domain: automation
+  author: HA2ATV Notifications
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    name:
+      name: "Appliance"
+      description: "Title on Apple TV"
+      default: "Washer"
+      selector:
+        text:
+    icon:
+      name: "Icon"
+      default: mdi:washing-machine
+      selector:
+        icon:
+    power:
+      name: "Power sensor"
+      description: "From the appliance’s smart plug or meter"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: power
+    cost_section:
+      name: "Energy and cost"
+      icon: mdi:cash
+      collapsed: true
+      input:
+        energy:
+          name: "Energy sensor"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: energy
+        price:
+          name: "Price per kWh"
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 100
+              step: any
+              mode: box
+        currency:
+          name: "Currency symbol"
+          default: "$"
+          selector:
+            text:
+    finished_section:
+      name: "When it counts as finished"
+      icon: mdi:timer-outline
+      collapsed: true
+      input:
+        watts:
+          name: "Power below"
+          description: "Above the power used on standby"
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 200
+              unit_of_measurement: W
+        minutes:
+          name: "For"
+          description: "Longer than pauses in a cycle"
+          default: 3
+          selector:
+            number:
+              min: 1
+              max: 30
+              unit_of_measurement: min
+    apple_tv_section:
+      name: "Apple TV"
+      icon: mdi:television
+      collapsed: true
+      input:
+        apple_tv:
+          name: "Apple TV"
+          description: "Every Apple TV if left empty"
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: ha2atv_notifications
+                  model: Apple TV
+        only:
+          name: "Only while this is on"
+          description: "Such as the TV or an amplifier"
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [media_player, remote, switch, input_boolean, binary_sensor]
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: numeric_state
+    id: started
+    entity_id: !input power
+    above: !input watts
+    for:
+      minutes: 1
+  # Home Assistant restarted while the appliance was running.
+  - trigger: homeassistant
+    id: restarted
+    event: start
+
+variables:
+  power: !input power
+  energy: !input energy
+  price: !input price
+  currency: !input currency
+  watts: !input watts
+  minutes: !input minutes
+  only: !input only
+  known: "{{ trigger.id == 'started' }}"
+  began: "{{ now().timestamp() - (60 if trigger.id == 'started' else 0) }}"
+  energy_before: "{{ states(energy) | float(-1) if energy else -1 }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ known or states(power) | float(0) > watts }}"
+
+actions:
+  - wait_for_trigger:
+      - trigger: numeric_state
+        entity_id: !input power
+        below: !input watts
+        for:
+          minutes: !input minutes
+    timeout:
+      hours: 24
+    continue_on_timeout: false
+  - variables:
+      ran: "{{ ((now().timestamp() - began) / 60 - minutes) | round | int }}"
+      energy_after: "{{ states(energy) | float(-1) if energy else -1 }}"
+      used: >-
+        {{ (energy_after - energy_before)
+           / (1000 if energy and state_attr(energy, 'unit_of_measurement') == 'Wh' else 1)
+           if known and energy_before >= 0 and energy_after >= energy_before else -1 }}
+  # Shorter than this, it was not really running.
+  - condition: template
+    value_template: "{{ not known or ran >= 5 }}"
+  - condition: template
+    value_template: >-
+      {{ not only or states(only) not in
+         ['off', 'standby', 'unavailable', 'unknown'] }}
+  - action: ha2atv_notifications.send
+    data:
+      title: !input name
+      message: "Finished"
+      icon: !input icon
+      apple_tv: !input apple_tv
+      graph: !input power
+      graph_length: "{{ now().timestamp() - began }}"
+      details: >-
+        {% set lines = [] %}
+        {% if known %}
+          {% set time = (ran // 60 ~ ' h ' if ran >= 60 else '') ~ ran % 60 ~ ' min' %}
+          {% set lines = lines + ['Time: ' ~ time] %}
+        {% endif %}
+        {% if used >= 0 %}
+          {% set amount = '%.1f' | format(used) | replace('.', '.') %}
+          {% set lines = lines + ['Energy: ' ~ amount ~ ' kWh'] %}
+          {% if price > 0 %}
+            {% set amount = '%.2f' | format(used * price) | replace('.', '.') %}
+            {% set lines = lines + ['Cost: ' ~ currency ~ amount] %}
+          {% endif %}
+        {% endif %}
+        {{ lines | join('\n') }}

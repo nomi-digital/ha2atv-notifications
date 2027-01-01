@@ -2,6 +2,10 @@
 
 WORDS: dict[str, dict[str, str]] = {
     "en": {
+        "quiet_hours": "Quiet hours",
+        "held": "{count} notifications",
+        "peak": "Peak {value}",
+        "decimal": ".",
         "more": "Press {button} for more",
         "new": "New notification",
         "first_title": "HA2ATV",
@@ -23,6 +27,10 @@ WORDS: dict[str, dict[str, str]] = {
         ),
     },
     "de": {
+        "quiet_hours": "Ruhezeiten",
+        "held": "{count} Benachrichtigungen",
+        "peak": "Max. {value}",
+        "decimal": ",",
         "more": "Für mehr {button} drücken",
         "new": "Neue Benachrichtigung",
         "first_title": "HA2ATV",
@@ -44,6 +52,10 @@ WORDS: dict[str, dict[str, str]] = {
         ),
     },
     "es": {
+        "quiet_hours": "Horas de silencio",
+        "held": "{count} notificaciones",
+        "peak": "Máx. {value}",
+        "decimal": ",",
         "more": "Pulsa {button} para ver más",
         "new": "Nueva notificación",
         "first_title": "HA2ATV",
@@ -65,6 +77,10 @@ WORDS: dict[str, dict[str, str]] = {
         ),
     },
     "fr": {
+        "quiet_hours": "Heures calmes",
+        "held": "{count} notifications",
+        "peak": "Max. {value}",
+        "decimal": ",",
         "more": "Plus d’infos : appuyez sur {button}",
         "new": "Nouvelle notification",
         "first_title": "HA2ATV",
@@ -86,6 +102,10 @@ WORDS: dict[str, dict[str, str]] = {
         ),
     },
     "nl": {
+        "quiet_hours": "Stille uren",
+        "held": "{count} meldingen",
+        "peak": "Max. {value}",
+        "decimal": ",",
         "more": "Druk op {button} voor meer",
         "new": "Nieuwe melding",
         "first_title": "HA2ATV",

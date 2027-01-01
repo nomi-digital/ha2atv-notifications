@@ -48,7 +48,7 @@ class AlertDoorbell(AlertsEntity, EventEntity):
     def _async_ring(self, alerts: list[Alert]) -> None:
         self._trigger_event(DoorbellEventType.RING)
         self.async_write_ha_state()
-        for alert in alerts:
+        for alert in (one for some in alerts for one in some.others or (some,)):
             text = one_line(alert.title, alert.message, MAX_ACTIVITY_LENGTH)
             self.hass.bus.async_fire(
                 EVENT_SHOWN,

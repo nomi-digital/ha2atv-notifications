@@ -351,8 +351,9 @@ const STYLE = `
     color: var(--primary-text-color);
   }
   dialog::backdrop { background: rgb(0 0 0 / 50%); }
-  dialog h2 { margin: 0 0 8px; }
   dialog p { margin: 0 0 24px; font-size: 14px; color: var(--secondary-text-color); }
+  dialog h2 { margin: 0 0 16px; }
+  dialog .news { margin-bottom: 16px; color: var(--primary-text-color); }
   dialog form > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   dialog button:first-child { background: none; color: var(--primary-color); }
   .ready b { display: block; font-weight: 500; }
@@ -891,12 +892,17 @@ class AlertsSettings extends HTMLElement {
       const strip = element(
         "div",
         { className: "update" },
-        element("span", { textContent: this.#text("update_available") }),
+        element(
+          "div",
+          {},
+          element("b", { textContent: this.#text("update_available") }),
+          element("small", { textContent: this.#text(`${name}_new`) }),
+        ),
         button,
       );
       button.addEventListener("click", async () => {
         status.textContent = "";
-        if (!(await this.#mayUpdate(title))) return;
+        if (!(await this.#mayUpdate(title, this.#text(`${name}_new`)))) return;
         try {
           const { language } = this.#hass;
           const { path, yaml } = await this.#ask("ready_made", { name, language });
@@ -916,7 +922,7 @@ class AlertsSettings extends HTMLElement {
     }
   }
 
-  #mayUpdate(name) {
+  #mayUpdate(name, news) {
     const cancel = element("button", { value: "", textContent: this.#text("cancel") });
     const update = element("button", { value: "yes", textContent: this.#text("update") });
     const title = element("h2", { id: "update-title", textContent: this.#text("update_title", { name }) });
@@ -927,6 +933,8 @@ class AlertsSettings extends HTMLElement {
         "form",
         { method: "dialog" },
         title,
+        element("h3", { textContent: this.#text("whats_new") }),
+        element("p", { className: "news", textContent: news }),
         element("p", { textContent: this.#text("update_note") }),
         element("div", {}, cancel, update),
       ),

@@ -108,6 +108,7 @@ class LiveValues(Live):
         self._read_graph = read_graph
         self._graph_next = 0.0
         self._art = art
+        self._known: dict[str, State] = {}
         self._drawn: tuple[Alert, Graph | None] | None = None
         self._last: bytes | None = None
 
@@ -118,13 +119,20 @@ class LiveValues(Live):
             until = replace(self._alert, graph_to=dt_util.utcnow().timestamp())
             self._graph = await self._read_graph(until) or self._graph
         drawn = (
-            with_new_values(self._alert, self.hass.states.get, dt_util.utcnow().timestamp()),
+            with_new_values(self._alert, self._last_known, dt_util.utcnow().timestamp()),
             self._graph,
         )
         if drawn != self._drawn:
             self._last = await self.hass.async_add_executor_job(self._draw, *drawn)
             self._drawn = drawn
         return self._last
+
+    def _last_known(self, entity_id: str) -> State | None:
+        """Return what something said last, as it may be away for a while."""
+        state = self.hass.states.get(entity_id)
+        if state and state.state not in ("unavailable", "unknown"):
+            self._known[entity_id] = state
+        return self._known.get(entity_id, state)
 
     def _draw(self, alert: Alert, graph: Graph | None) -> bytes:
         if self._art:

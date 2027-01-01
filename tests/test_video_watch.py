@@ -129,6 +129,23 @@ class WatchTest(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.1)
         self.assertFalse(self.watch.reading)
 
+    async def test_follows_no_longer_once_it_has_stopped(self):
+        asked = []
+
+        def _live():
+            asked.append(1)
+            return PAGE
+
+        self.watch.clip = video_watch.Clip(SMALL, SMALL, _live)
+        player = await self.play()
+        await self.resize(7)
+        self.assertEqual(await self.shows(player), "page")
+        await self.watch.async_stop()
+        before = len(asked)
+        self.assertEqual(await self.shows(player), "page")
+        self.assertEqual(await self.shows(player), "page")
+        self.assertEqual(len(asked), before)
+
     async def test_a_size_asked_for_early(self):
         await self.resize(7)
         self.assertEqual(await self.shows(await self.play()), "page")

@@ -132,6 +132,15 @@ class LiveValuesTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self._second(follow), b"video 1")
         self.assertEqual(len(self.made), 1)
 
+    async def test_keeps_what_a_sensor_said_last(self):
+        follow = self.follow()
+        for state in (80, 64, "unavailable", "unknown"):
+            self.states["sensor.a"] = sensor(state)
+            await self._second(follow)
+        del self.states["sensor.a"]
+        await self._second(follow)
+        self.assertEqual(len(self.made), 2)
+
     async def test_tries_again_later_without_video(self):
         follow = self.follow()
         self.works = False

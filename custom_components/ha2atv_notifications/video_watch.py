@@ -144,12 +144,15 @@ class VideoWatch:
         counts: dict[int, int] = {}
         start = self.hass.loop.time()
         second = 0
+        newest = None
         try:
             while True:
                 page = None
                 if viewer.full_screen:
-                    live = viewer.clip.live() if viewer.clip.live else None
-                    page = live or viewer.clip.page
+                    # Once this has stopped, the last second shows until it is closed.
+                    if viewer.clip.live and self._running:
+                        newest = viewer.clip.live() or newest
+                    page = newest or viewer.clip.page
                 writer.write(numbered(page or viewer.clip.small, counts))
                 await writer.drain()
                 # The first two go together, so that the player never runs dry.

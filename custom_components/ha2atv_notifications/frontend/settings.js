@@ -295,11 +295,16 @@ const STYLE = `
   .swatches span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: #fff; }
   .swatches svg { opacity: 0; }
   .swatches input:checked + span svg { opacity: 1; }
-  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 16px; }
+  .times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 16px 16px; }
   .times label { font-size: 14px; color: var(--secondary-text-color); }
   .times input {
+    /* Safari on iPhone gives a time a width of its own. */
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
     position: static;
-    display: block;
+    display: flex;
+    align-items: center;
     width: 100%;
     min-height: 44px;
     margin-top: 4px;
@@ -313,6 +318,7 @@ const STYLE = `
     font-size: 16px;
     opacity: 1;
   }
+  .times input::-webkit-date-and-time-value { text-align: start; }
   .dark .times input { color-scheme: dark; }
   .times[hidden], .times[hidden] + fieldset { display: none; }
   .times + fieldset { border-top: 1px solid var(--divider-color); }

@@ -8,6 +8,7 @@ from typing import Any
 import probatio
 
 from homeassistant.components import frontend, panel_custom, websocket_api
+from homeassistant.components.blueprint import Blueprint
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
@@ -36,7 +37,7 @@ from .const import (
     QUIET_AFTER_NONE,
     QUIET_TIMES,
 )
-from .ready_made import NAMES, ready_made
+from .ready_made import NAMES, language_of, outdated, ready_made
 from .render import BACKGROUNDS, ICON_SIZES, TEXT_SIZES, TILE_COLORS
 from .screen import AlertScreen
 from .words import DOOR_NOTE
@@ -77,6 +78,7 @@ async def async_setup_page(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_test)
     websocket_api.async_register_command(hass, _ws_connection)
     websocket_api.async_register_command(hass, _ws_ready_made)
+    websocket_api.async_register_command(hass, _ws_outdated)
 
 
 async def async_add_page(hass: HomeAssistant) -> None:
@@ -255,6 +257,37 @@ async def _ws_ready_made(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Return a ready-made automation, for the page to add to Home Assistant."""
-    yaml = await hass.async_add_executor_job(ready_made, msg["name"], msg["language"])
-    path = f"{DOMAIN}/{msg['name']}.yaml"
+    name, language = msg["name"], msg["language"]
+    if (saved := (await _async_saved(hass)).get(name)) is not None:
+        # An update stays in the language it was set up in.
+        language = (
+            await hass.async_add_executor_job(language_of, name, saved.name) or language
+        )
+    yaml = await hass.async_add_executor_job(ready_made, name, language)
+    path = f"{DOMAIN}/{name}.yaml"
     connection.send_result(msg["id"], {"path": path, "yaml": yaml})
+
+
+@websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/outdated"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_outdated(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the ready-made automations in Home Assistant that have a newer version."""
+    saved = await _async_saved(hass)
+    connection.send_result(
+        msg["id"], [name for name, one in saved.items() if outdated(name, one.data)]
+    )
+
+
+async def _async_saved(hass: HomeAssistant) -> dict[str, Blueprint]:
+    """Return the ready-made automations that were added to Home Assistant."""
+    if (blueprints := hass.data.get("blueprint", {}).get("automation")) is None:
+        return {}
+    found = await blueprints.async_get_blueprints()
+    return {
+        name: one
+        for name in NAMES
+        if isinstance(one := found.get(f"{DOMAIN}/{name}.yaml"), Blueprint)
+    }

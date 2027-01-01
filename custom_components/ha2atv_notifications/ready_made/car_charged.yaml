@@ -62,6 +62,7 @@ triggers:
       minutes: 1
 
 variables:
+  ready_made: 2
   battery: !input battery
   range: !input range
   energy: !input energy

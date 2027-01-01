@@ -45,6 +45,7 @@ triggers:
       minutes: !input minutes
 
 variables:
+  ready_made: 2
   minutes: !input minutes
   repeat: !input repeat
   only: !input only

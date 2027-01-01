@@ -327,9 +327,34 @@ const STYLE = `
   .ready .status { margin: 0; padding: 0 16px 16px; }
   .ready .status:empty { display: none; }
   .ready ul { list-style: none; margin: 8px 0 0; padding: 0 16px; }
-  .ready li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 0; }
+  .ready li { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-height: 60px; padding: 10px 0; }
   .ready li + li { border-top: 1px solid var(--divider-color); }
   .ready li > div { flex: 1; min-width: 0; }
+  .ready li > .update {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    box-sizing: border-box;
+    padding-left: 50px;
+    font-size: 14px;
+  }
+  .ready .update button { border-color: transparent; background: var(--primary-color); color: var(--text-primary-color, #fff); }
+  dialog {
+    box-sizing: border-box;
+    width: min(400px, calc(100vw - 32px));
+    padding: 24px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 50%); }
+  dialog h2 { margin: 0 0 8px; }
+  dialog p { margin: 0 0 24px; font-size: 14px; color: var(--secondary-text-color); }
+  dialog form > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  dialog button:first-child { background: none; color: var(--primary-color); }
   .ready b { display: block; font-weight: 500; }
   .ready small { display: block; font-size: 14px; color: var(--secondary-text-color); }
   .tile {
@@ -812,6 +837,7 @@ class AlertsSettings extends HTMLElement {
 
   #readyMade() {
     const list = element("ul");
+    const rows = {};
     const status = element("p", { className: "status error" });
     status.setAttribute("role", "status");
     for (const [name, [image, color]] of Object.entries(READY)) {
@@ -825,6 +851,7 @@ class AlertsSettings extends HTMLElement {
           await this.#setUp(name);
         } catch (error) {
           console.error("HA2ATV Notifications:", error);
+          status.className = "status error";
           status.textContent = this.#text("not_set_up");
         }
       });
@@ -834,8 +861,11 @@ class AlertsSettings extends HTMLElement {
         element("b", { textContent: this.#text(name) }),
         element("small", { textContent: this.#text(`${name}_note`) }),
       );
-      list.append(element("li", {}, tile, words, button));
+      const row = element("li", {}, tile, words, button);
+      rows[name] = row;
+      list.append(row);
     }
+    this.#showUpdates(rows, status);
     return element(
       "section",
       { className: "card group ready" },
@@ -844,6 +874,72 @@ class AlertsSettings extends HTMLElement {
       list,
       status,
     );
+  }
+
+  /* Offers the newer version of each ready-made automation that was set up before. */
+  async #showUpdates(rows, status) {
+    let names = [];
+    try {
+      names = await this.#ask("outdated");
+    } catch (error) {
+      console.error("HA2ATV Notifications:", error);
+    }
+    for (const name of names) {
+      const title = this.#text(name);
+      const button = element("button", { type: "button", textContent: this.#text("update") });
+      button.setAttribute("aria-label", `${this.#text("update")}: ${title}`);
+      const strip = element(
+        "div",
+        { className: "update" },
+        element("span", { textContent: this.#text("update_available") }),
+        button,
+      );
+      button.addEventListener("click", async () => {
+        status.textContent = "";
+        if (!(await this.#mayUpdate(title))) return;
+        try {
+          const { language } = this.#hass;
+          const { path, yaml } = await this.#ask("ready_made", { name, language });
+          await this.#hass.callWS({
+            type: "blueprint/save", domain: "automation", path, yaml, allow_override: true,
+          });
+          strip.remove();
+          status.className = "status";
+          status.textContent = this.#text("updated", { name: title });
+        } catch (error) {
+          console.error("HA2ATV Notifications:", error);
+          status.className = "status error";
+          status.textContent = this.#text("not_updated");
+        }
+      });
+      rows[name]?.append(strip);
+    }
+  }
+
+  #mayUpdate(name) {
+    const cancel = element("button", { value: "", textContent: this.#text("cancel") });
+    const update = element("button", { value: "yes", textContent: this.#text("update") });
+    const title = element("h2", { id: "update-title", textContent: this.#text("update_title", { name }) });
+    const dialog = element(
+      "dialog",
+      {},
+      element(
+        "form",
+        { method: "dialog" },
+        title,
+        element("p", { textContent: this.#text("update_note") }),
+        element("div", {}, cancel, update),
+      ),
+    );
+    dialog.setAttribute("aria-labelledby", title.id);
+    this.shadowRoot.append(dialog);
+    dialog.showModal();
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => {
+        dialog.remove();
+        resolve(dialog.returnValue === "yes");
+      });
+    });
   }
 
   /* Adds the automation to Home Assistant's blueprints, and opens a new one made from it. */

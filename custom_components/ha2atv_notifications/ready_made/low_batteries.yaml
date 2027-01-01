@@ -38,6 +38,7 @@ triggers:
     at: !input at
 
 variables:
+  ready_made: 2
   level: !input level
   leave_out: !input leave_out
   only: !input only

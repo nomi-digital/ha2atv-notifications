@@ -104,7 +104,7 @@ def _of_battery(text: str) -> bool:
 def _color(alert: Alert, rows: Rows, name: str, part: float, look: Look) -> Color:
     # The icon says that all are batteries, unless one is simply called "Battery".
     apart = any(_ONLY_BATTERY.fullmatch(one.strip()) for one, _ in rows)
-    if _of_battery(name if apart else alert.icon or ""):
+    if _of_battery(name) or (not apart and _of_battery(alert.icon or "")):
         if part < 20:
             return TILE_COLORS["red" if part < 10 else "orange"]
         return TILE_COLORS["green"]

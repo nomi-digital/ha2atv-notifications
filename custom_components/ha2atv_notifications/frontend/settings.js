@@ -448,6 +448,7 @@ class AlertsSettings extends HTMLElement {
   #ready = false;
   #sample = "one";
   #saving = Promise.resolve();
+  #asked = {};
   #newest = 0;
   #pairing;
   #seen;
@@ -793,13 +794,12 @@ class AlertsSettings extends HTMLElement {
     const times = element("div", { className: "times", hidden: !settings.quiet_hours });
     for (const setting of ["quiet_from", "quiet_until"]) {
       const time = element("input", { type: "time", name: setting, value: settings[setting] });
-      let before = time.value;
-      time.addEventListener("focus", () => (before = time.value));
       // A time typed digit by digit changes several times, so it is kept once it is complete.
       time.addEventListener("blur", () => {
         if (!time.value) time.value = this.data.settings[setting];
-        // An earlier change may not be saved yet, so compare with what the field had.
-        else if (time.value !== before) this.#save(setting, time.value);
+        // An earlier change may not be saved yet, so compare with that one.
+        else if (time.value !== (this.#asked[setting] ?? this.data.settings[setting]))
+          this.#save(setting, time.value);
       });
       times.append(element("label", {}, this.#text(setting), time));
     }
@@ -971,6 +971,7 @@ class AlertsSettings extends HTMLElement {
 
   /* Saves go one after another, so quick clicks cannot finish out of order. */
   #save(setting, value) {
+    this.#asked[setting] = value;
     this.#say("");
     this.#saving = this.#saving
       .then(() => this.#ask("save", { settings: { [setting]: value } }))
@@ -982,6 +983,7 @@ class AlertsSettings extends HTMLElement {
       })
       .catch((error) => {
         this.#fail(error, "failed");
+        if (this.#asked[setting] === value) delete this.#asked[setting];
         const kept = String(this.data.settings[setting]);
         for (const input of this.shadowRoot.querySelectorAll(`input[name="${setting}"]`))
           if (["text", "time"].includes(input.type)) {

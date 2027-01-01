@@ -71,6 +71,9 @@ actions:
          | map(attribute='name') | map('lower') | list }}
     timeout:
       minutes: 31
+  # After 30 minutes, any repeats are those of a later opening.
+  - condition: template
+    value_template: "{{ wait.completed }}"
   - action: ha2atv_notifications.stop_repeating
     data:
       title: "{{ name }}"

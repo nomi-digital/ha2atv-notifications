@@ -190,6 +190,33 @@ actions:
         Spin: {{ get('washer_spin') }}
 ```
 
+**Three values**
+
+<img src="images/details-three.webp" width="720" alt="An Electricity notification opened full screen on Apple TV: the cost in large numbers, beside the energy from the grid and from solar">
+
+```yaml
+alias: Electricity
+triggers:
+  - trigger: time
+    at: "21:00:00"
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: Electricity
+      message: Used today
+      icon: mdi:home-lightning-bolt
+      color: orange
+      details: |-
+        {% macro get(name) %}{{ states(
+          'sensor.' ~ name,
+          with_unit=True) }}{% endmacro %}
+        Cost: ${{ '%.2f' | format(
+          states('sensor.grid_today')
+          | float(0) * 0.18) }}
+        From the grid: {{ get('grid_today') }}
+        From solar: {{ get('solar_today') }}
+```
+
 **Ring with up to three values**
 
 <img src="images/details-solar.webp" width="720" alt="A Solar notification over a paused movie. It opens full screen to show self-use at 72% in a ring, beside the energy produced, the energy exported and the amount earned">
@@ -234,6 +261,8 @@ Choose a sensor under **Graph**, or use `graph` in YAML. The line covers the tim
 
 For a washer, dryer or dishwasher, set up [Appliance finished](#ready-made-automations). This automation shows the last six hours of a freezer that is warming up:
 
+<img src="images/details-freezer.webp" width="720" alt="A Freezer notification opened full screen on Apple TV: a graph of its temperature over six hours, rising above the limit">
+
 ```yaml
 alias: Freezer temperature
 triggers:
@@ -265,7 +294,7 @@ The examples above are complete automations. In Home Assistant, go to **Settings
 
 - **Sensor value with its unit:** `{{ get('car_range') }}`, using the short macro at the top of `details`. On its own: `{{ states('sensor.car_range', with_unit=True) }}`
 - **Charging and washing time:** counted from when the charger or washer turned on.
-- **Cost and earnings:** energy multiplied by your price per kWh. Change `0.12` and `0.205`.
+- **Cost and earnings:** energy multiplied by your price per kWh. Change `0.12`, `0.18` and `0.205`.
 - **Self-use:** worked out from the solar energy produced and exported today.
 
 Remove any line you have no sensor for. More in the [Home Assistant guide to templates](https://www.home-assistant.io/docs/configuration/templating/).

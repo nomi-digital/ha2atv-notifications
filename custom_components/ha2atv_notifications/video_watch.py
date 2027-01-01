@@ -30,6 +30,8 @@ class Clip:
 
     small: bytes
     page: bytes | None = None
+    # Returns the newest second of a page that changes, once there is one.
+    live: Callable[[], bytes | None] | None = None
 
 
 @dataclass(slots=True)
@@ -144,7 +146,10 @@ class VideoWatch:
         second = 0
         try:
             while True:
-                page = viewer.clip.page if viewer.full_screen else None
+                page = None
+                if viewer.full_screen:
+                    live = viewer.clip.live() if viewer.clip.live else None
+                    page = live or viewer.clip.page
                 writer.write(numbered(page or viewer.clip.small, counts))
                 await writer.drain()
                 # The first two go together, so that the player never runs dry.

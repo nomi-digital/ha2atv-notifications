@@ -110,6 +110,7 @@ TILE_COLORS: dict[str, Color] = {
     "gray": (142, 142, 147),
 }
 _MARGIN = 88  # In line with Apple's doorbell icon underneath.
+_ART_NOTE, _ART = 400, 448  # A picture, with and without a note under it.
 _PADDING = 64  # Below a single alert.
 # In a list: the most height for each alert, by how many there are, and the space
 # between the words of two, which is less if they would not fit otherwise.
@@ -465,6 +466,61 @@ def _draw_more(
         _draw_lines(draw, [after], font, left, middle, look.title)
 
 
+def _draw_with_art(
+    alert: Alert, look: Look, note: int, whole: bool, more: str, art: Image.Image
+) -> Image.Image | None:
+    """Draw a large picture with the words beside it, or None if they need more room."""
+    size = _ART_NOTE if note else _ART
+    left = _MARGIN + size + 52
+    width = WIDTH - 72 - left
+    title = clean(alert.title or "").replace("\n", " ")
+    message = clean(alert.message) or look.fallback
+    parts = []
+    for text, path, largest, least, most, fill, space in (
+        (title, _SEMIBOLD, look.title_size, 56, 2, look.title, 0),
+        (message, _MEDIUM, look.message_size, 56, 4, look.message, 10),
+        (alert.time, _MEDIUM, 64, 64, 1, look.time, 16),
+    ):
+        if not text:
+            continue
+        fits = []
+        for points in range(largest, least - 1, -4):
+            font = _font(path, points)
+            lines = _wrap(text, font, width)
+            if len(lines) <= most and not _splits_a_word(text, font, width):
+                fits.append((lines, font))
+        if fits:
+            # A little smaller is better than a line that breaks.
+            unbroken = text.count("\n") + 1
+            lines, font = next((one for one in fits if len(one[0]) == unbroken), fits[0])
+        elif text is title:
+            lines = [*lines[: most - 1], _shorten(lines[most - 1], font, width)]
+        else:
+            return None
+        parts.append((lines, font, fill, space if parts else 0))
+    tall = sum(len(lines) * font.size * _LINE + space for lines, font, _, space in parts)
+    # Without a note, the words stay clear of Apple's badge at the bottom.
+    content = max(size + 160, tall + 2 * (56 if note else _BADGE_TALL))
+    below = ((_MORE_ROOM_NOTE if note else _MORE_ROOM) - 80) if more else 0
+    image = _background(look, content + below, note, whole)
+    middle = (image.height - below) / 2
+    up = round(middle - size / 2)
+    square = ImageOps.fit(
+        art, (size, size), Image.Resampling.LANCZOS, centering=(0.5, 0.3)
+    )
+    image.paste(square, (_MARGIN, up), _rounded((size, size), 60))
+    draw = ImageDraw.Draw(image)
+    y = middle - tall / 2
+    for lines, font, fill, space in parts:
+        block = len(lines) * font.size * _LINE
+        _draw_lines(draw, lines, font, left, y + space + block / 2, fill)
+        y += space + block
+    if more:
+        line = image.height - below - 80 + _MORE_BELOW
+        _draw_more(image, more, look, WIDTH - 2 * _MARGIN, line)
+    return image
+
+
 def _draw_one(
     alert: Alert, look: Look, note: int, whole: bool = False, more: str = ""
 ) -> tuple[Image.Image, bool]:
@@ -472,6 +528,9 @@ def _draw_one(
 
     `more` is what to say about seeing more full screen.
     """
+    if (art := look.pictures.get(alert.art or "")) is not None:
+        if (image := _draw_with_art(alert, look, note, whole, more, art)) is not None:
+            return image, False
     margin, below = _MARGIN, _PADDING
     if more:
         below = _MORE_ROOM_NOTE if note else _MORE_ROOM

@@ -69,6 +69,7 @@ from .pictures import (
     remove_pictures,
     small_picture,
 )
+from .playing import Playing
 from .quiet import Held, is_quiet, together
 from .render import Look, make_look
 from .repeats import Repeats
@@ -352,6 +353,13 @@ class Doorbell:
         if alerts[0].graph and self._details() != DETAILS_OFF:
             graph = await self._graph(alerts[0])
         art = await self._art(alerts)
+        playing = None
+        if (player := alerts[0].player) and not (
+            picture or graph or (alerts[0].details and self._details() != DETAILS_OFF)
+        ):
+            playing = Playing(
+                self.hass, player, self._look(), self._async_make_clip, self._run
+            )
         async with self._drawing:
             # A new alert may have come while this waited for its turn.
             if unless() or self.queue.stopped:
@@ -366,6 +374,10 @@ class Doorbell:
                 graph,
                 art,
             )
+            if shown > 1 or not page:
+                playing = None
+            if playing and page:
+                page = await playing.async_page(page)
             small, large = await asyncio.gather(
                 self._async_make_clip(image),
                 self._async_make_clip(page) if page else asyncio.sleep(0),
@@ -375,7 +387,9 @@ class Doorbell:
                 return 0
             await self.hass.async_add_executor_job(_replace, self._picture, image)
             self.image = image
-            self._watch.clip = Clip(small, large) if small else None
+            self._watch.clip = (
+                Clip(small, large, playing and playing.clip) if small else None
+            )
         return shown
 
     async def _async_make_clip(self, image: bytes) -> bytes | None:
@@ -758,7 +772,13 @@ class AlertScreen:
         self._taking_art[key] = self.entry.async_create_background_task(
             self.hass, self._async_take_art(key, entity_id), f"{DOMAIN} picture"
         )
-        return replace(alert, art=key)
+        # Other messages keep their own words when they are opened.
+        state = self.hass.states.get(entity_id)
+        song = state and state.attributes.get("media_title")
+        words = f"{alert.title}\n{alert.message}".casefold()
+        follows = entity_id.startswith("media_player.") and song
+        player = entity_id if follows and str(song).casefold() in words else None
+        return replace(alert, art=key, player=player)
 
     async def _async_take_art(self, key: str, entity_id: str) -> bytes | None:
         try:

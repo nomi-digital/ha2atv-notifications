@@ -25,6 +25,7 @@ class Alert:
     details: str | None = None  # More to read when it is opened.
     picture: str | None = None  # The key of a camera picture kept with it.
     art: str | None = None  # The key of a picture to show in place of the icon.
+    player: str | None = None  # The music player to follow when it is opened.
     graph: str | None = None  # The id of a sensor to draw when it is opened.
     graph_from: float = 0  # In seconds since 1970, like `sent`.
     graph_to: float = 0

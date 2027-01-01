@@ -5,6 +5,7 @@ from dataclasses import replace
 from io import BytesIO
 import logging
 import re
+from typing import Any
 
 from PIL import Image
 
@@ -46,6 +47,9 @@ class Live:
         self._clip: bytes | None = None
         self._next = 0.0
         self._busy = False
+        self._drawn: Any = None  # What the page was last drawn from.
+        # How sharp to draw from now on. This changes on a slow computer.
+        self.sharpness: Callable[[], float] = lambda: look.sharp
 
     async def async_page(self, page: bytes) -> bytes:
         """Return the newest page in the shape of `page`, or `page` if there is none."""
@@ -71,6 +75,8 @@ class Live:
     async def _async_make(self) -> None:
         clip = None
         try:
+            if (sharp := self.sharpness()) != self._look.sharp:
+                self._look, self._drawn = replace(self._look, sharp=sharp), None
             page = await self._async_draw()
             if page and page == self._page:
                 return  # What shows is still right.
@@ -110,7 +116,6 @@ class LiveValues(Live):
         self._graph_next = 0.0
         self._art = art
         self._known: dict[str, State] = {}
-        self._drawn: tuple[Alert, Graph | None] | None = None
         self._last: bytes | None = None
 
     async def _async_draw(self) -> bytes | None:

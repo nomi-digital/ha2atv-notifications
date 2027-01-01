@@ -187,7 +187,6 @@ class Playing(Live):
         self._entity_id = entity_id
         self._cover: Image.Image | None = None
         self._cover_of: tuple[str, str] | None = None
-        self._drawn: tuple[Song, Image.Image | None, tuple[Sheet, float]] | None = None
 
     async def _async_draw(self) -> bytes | None:
         state = self.hass.states.get(self._entity_id)

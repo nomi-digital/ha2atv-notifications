@@ -1,6 +1,6 @@
 """Opened notifications that stay up to date."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from io import BytesIO
 import json
 from types import SimpleNamespace
@@ -131,6 +131,18 @@ class LiveValuesTest(unittest.IsolatedAsyncioTestCase):
         await self._second(follow)
         self.assertEqual(await self._second(follow), b"video 1")
         self.assertEqual(len(self.made), 1)
+
+    async def test_gets_less_sharp_while_someone_watches(self):
+        follow = self.follow()
+        follow._look = replace(follow._look, sharp=1.5)
+        sharp = 1.5
+        follow.sharpness = lambda: sharp
+        self.states["sensor.a"] = sensor(64)
+        await self._second(follow)
+        sharp = 1
+        await self._second(follow)
+        sizes = [Image.open(BytesIO(page)).width for page in self.made[-2:]]
+        self.assertEqual(sizes, [1920, 1280])
 
     async def test_keeps_what_a_sensor_said_last(self):
         follow = self.follow()

@@ -375,6 +375,7 @@ class Doorbell:
             if shown > 1 or not page:
                 live = None
             if live and page:
+                live.sharpness = lambda: self._sharpness.now
                 page = await live.async_page(page)
             small, large = await asyncio.gather(
                 self._async_make_clip(image),

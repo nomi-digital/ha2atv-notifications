@@ -83,6 +83,9 @@ actions:
       icon: mdi:ev-station
       color: green
       apple_tv: !input apple_tv
+      live: >-
+        {% set sensors = {'[[battery]]': battery} %}
+        {{ dict(sensors, **{'[[range]]': range}) if range else sensors }}
       details: >-
         {% set lines = [] %}
         {% if has_value(battery) %}

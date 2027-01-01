@@ -26,6 +26,10 @@ class Alert:
     picture: str | None = None  # The key of a camera picture kept with it.
     art: str | None = None  # The key of a picture to show in place of the icon.
     player: str | None = None  # The music player to follow when it is opened.
+    # Which sensor each line of the details is from, by the name on that line.
+    live: tuple[tuple[str, str], ...] | None = None
+    live_open: str | None = None  # What is open, and the words for when it closes.
+    live_closed: str | None = None
     graph: str | None = None  # The id of a sensor to draw when it is opened.
     graph_from: float = 0  # In seconds since 1970, like `sent`.
     graph_to: float = 0
@@ -38,6 +42,8 @@ def saved_alert(saved: dict[str, Any]) -> Alert:
     kept = {key: value for key, value in saved.items() if key in known}
     if others := kept.get("others"):
         kept["others"] = tuple(saved_alert(one) for one in others)
+    if live := kept.get("live"):
+        kept["live"] = tuple((name, sensor) for name, sensor in live)
     return Alert(**kept)
 
 

@@ -64,6 +64,9 @@ ATTR_REPEAT = "repeat"
 ATTR_DETAILS = "details"
 ATTR_CAMERA = "camera"
 ATTR_PICTURE = "picture"
+ATTR_LIVE = "live"
+ATTR_LIVE_OPEN = "live_open"
+ATTR_LIVE_CLOSED = "live_closed"
 ATTR_GRAPH = "graph"
 ATTR_GRAPH_LENGTH = "graph_length"
 URGENT_COLOR = "red"
@@ -84,6 +87,9 @@ SEND_SCHEMA = probatio.Schema(
         probatio.Optional(ATTR_PICTURE): cv.entity_domain(
             ["image", "media_player", "person"]
         ),
+        probatio.Optional(ATTR_LIVE): {cv.string: cv.entity_domain("sensor")},
+        probatio.Optional(ATTR_LIVE_OPEN): cv.entity_id,
+        probatio.Optional(ATTR_LIVE_CLOSED): cv.string,
         probatio.Optional(ATTR_GRAPH): cv.entity_domain("sensor"),
         probatio.Optional(ATTR_GRAPH_LENGTH, default=LONGEST_GRAPH): probatio.All(
             cv.time_period, probatio.Clamp(min=SHORTEST_GRAPH, max=LONGEST_GRAPH)
@@ -102,7 +108,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         camera = call.data.get(ATTR_CAMERA)
         picture = call.data.get(ATTR_PICTURE)
         graph = call.data.get(ATTR_GRAPH)
-        await _async_check_may_see(hass, call, camera, picture, graph)
+        live = call.data.get(ATTR_LIVE) or {}
+        live_open = call.data.get(ATTR_LIVE_OPEN)
+        await _async_check_may_see(hass, call, camera, picture, graph, live_open, *live.values())
         now = dt_util.utcnow()
         entries: list[AlertsConfigEntry] = hass.config_entries.async_entries(DOMAIN)
         for entry in entries:
@@ -116,6 +124,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                         urgent=urgent,
                         repeat=repeat,
                         details=call.data.get(ATTR_DETAILS),
+                        live=tuple(live.items()) or None,
+                        live_open=live_open,
+                        live_closed=call.data.get(ATTR_LIVE_CLOSED),
                         graph=graph,
                         graph_from=(now - call.data[ATTR_GRAPH_LENGTH]).timestamp(),
                         graph_to=now.timestamp(),

@@ -60,6 +60,8 @@ actions:
       title: "{{ name }}"
       message: "[[open_message]]"
       urgent: true
+      live_open: "{{ trigger.entity_id }}"
+      live_closed: "[[closed]]"
       repeat: !input repeat
       apple_tv: !input apple_tv
   - condition: template

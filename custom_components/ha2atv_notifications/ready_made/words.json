@@ -90,7 +90,8 @@
   "players_note": "Such as Spotify, Sonos or Music Assistant",
   "show": "Show",
   "every_song": "Every song",
-  "music_starts": "Only when music starts"
+  "music_starts": "Only when music starts",
+  "closed": "Closed"
  },
  "de": {
   "appliance": "Gerät fertig auf Apple TV",
@@ -183,7 +184,8 @@
   "players_note": "Zum Beispiel Spotify, Sonos oder Music Assistant",
   "show": "Anzeigen",
   "every_song": "Jeder Titel",
-  "music_starts": "Nur beim Start der Musik"
+  "music_starts": "Nur beim Start der Musik",
+  "closed": "Geschlossen"
  },
  "es": {
   "appliance": "Electrodoméstico terminado en el Apple TV",
@@ -276,7 +278,8 @@
   "players_note": "Por ejemplo, Spotify, Sonos o Music Assistant",
   "show": "Mostrar",
   "every_song": "Cada canción",
-  "music_starts": "Solo cuando empieza la música"
+  "music_starts": "Solo cuando empieza la música",
+  "closed": "Cerrado"
  },
  "fr": {
   "appliance": "Appareil terminé sur l’Apple TV",
@@ -369,7 +372,8 @@
   "players_note": "Par exemple, Spotify, Sonos ou Music Assistant",
   "show": "Afficher",
   "every_song": "Chaque morceau",
-  "music_starts": "Uniquement au début de la musique"
+  "music_starts": "Uniquement au début de la musique",
+  "closed": "Fermé"
  },
  "nl": {
   "appliance": "Apparaat klaar op Apple TV",
@@ -462,6 +466,7 @@
   "players_note": "Bijvoorbeeld Spotify, Sonos of Music Assistant",
   "show": "Tonen",
   "every_song": "Elk nummer",
-  "music_starts": "Alleen als de muziek start"
+  "music_starts": "Alleen als de muziek start",
+  "closed": "Gesloten"
  }
 }

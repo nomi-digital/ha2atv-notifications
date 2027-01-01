@@ -69,6 +69,7 @@ from .pictures import (
     remove_pictures,
     small_picture,
 )
+from .live import Live, LiveValues
 from .playing import Playing
 from .quiet import Held, is_quiet, together
 from .render import Look, make_look
@@ -353,13 +354,7 @@ class Doorbell:
         if alerts[0].graph and self._details() != DETAILS_OFF:
             graph = await self._graph(alerts[0])
         art = await self._art(alerts)
-        playing = None
-        if (player := alerts[0].player) and not (
-            picture or graph or (alerts[0].details and self._details() != DETAILS_OFF)
-        ):
-            playing = Playing(
-                self.hass, player, self._look(), self._async_make_clip, self._run
-            )
+        live = None if picture else self._live(alerts[0], graph, art)
         async with self._drawing:
             # A new alert may have come while this waited for its turn.
             if unless() or self.queue.stopped:
@@ -375,9 +370,9 @@ class Doorbell:
                 art,
             )
             if shown > 1 or not page:
-                playing = None
-            if playing and page:
-                page = await playing.async_page(page)
+                live = None
+            if live and page:
+                page = await live.async_page(page)
             small, large = await asyncio.gather(
                 self._async_make_clip(image),
                 self._async_make_clip(page) if page else asyncio.sleep(0),
@@ -388,9 +383,25 @@ class Doorbell:
             await self.hass.async_add_executor_job(_replace, self._picture, image)
             self.image = image
             self._watch.clip = (
-                Clip(small, large, playing and playing.clip) if small else None
+                Clip(small, large, live and live.clip) if small else None
             )
         return shown
+
+    def _live(
+        self, alert: Alert, graph: Graph | None, art: dict[str, bytes]
+    ) -> Live | None:
+        """Return what keeps the opened notification up to date, if anything can."""
+        if self._details() == DETAILS_OFF:
+            alert = replace(alert, details=None, graph=None)
+        look = self._look()
+        common = (self._async_make_clip, self._run)
+        if alert.player and not graph and not alert.details:
+            return Playing(self.hass, look, *common, alert.player)
+        if graph or alert.live_open or (alert.live and alert.details):
+            return LiveValues(
+                self.hass, look, *common, alert, graph, self._graph, art
+            )
+        return None
 
     async def _async_make_clip(self, image: bytes) -> bytes | None:
         """Turn a picture into one second of video for the live view.

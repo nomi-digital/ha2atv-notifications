@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .alert_queue import Alert
 from .const import CAMERA_TIMEOUT_SECONDS
+from .live import Live
 from .pages import _ART, _ART_APART, _ART_TOP, _LEFT, _RIGHT, _in_shape
 from .pictures import async_entity_picture, small_picture
 from .render import (
@@ -39,7 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # From when a second is drawn until it is on screen: it is made one second ahead, and
 # the player has two more waiting.
-_AHEAD_SECONDS = 2
+_AHEAD_SECONDS = 3
 _BAR = 10
 _SMALL = 34
 _NOTHING = ("off", "unavailable", "unknown")
@@ -170,62 +171,23 @@ def draw_bar(image: Image.Image, top: float, played: float, whole: float, look: 
     _draw_lines(draw, [rest], font, _RIGHT - round(font.getlength(rest)), middle, look.time)
 
 
-class Playing:
-    """Makes the video of a player one second at a time, while someone watches."""
+class Playing(Live):
+    """Follows a music player."""
 
     def __init__(
         self,
         hass: HomeAssistant,
-        entity_id: str,
         look: Look,
         make_clip: Callable[[bytes], Awaitable[bytes | None]],
         run: Callable[[Awaitable[None]], None],
+        entity_id: str,
     ) -> None:
         """Set up."""
-        self.hass = hass
+        super().__init__(hass, look, make_clip, run)
         self._entity_id = entity_id
-        self._look = look
-        self._make_clip = make_clip
-        self._run = run
-        self._height = HEIGHT
         self._cover: Image.Image | None = None
         self._cover_of: tuple[str, str] | None = None
         self._drawn: tuple[Song, Image.Image | None, tuple[Image.Image, float]] | None = None
-        self._clip: bytes | None = None
-        self._next = 0.0
-        self._busy = False
-
-    async def async_page(self, page: bytes) -> bytes:
-        """Return what plays now in the shape of `page`, or `page` if nothing does."""
-        with Image.open(BytesIO(page)) as image:
-            self._height = image.height
-        return await self._async_draw() or page
-
-    def clip(self) -> bytes | None:
-        """Return the newest second, and start on the next one.
-
-        On a slow computer, a second shows again until the next one is ready.
-        """
-        now = self.hass.loop.time()
-        if not self._busy and now >= self._next:
-            self._busy = True
-            self._next = now + 0.7  # Two viewers share what is made.
-            self._run(self._async_make())
-        return self._clip
-
-    async def _async_make(self) -> None:
-        try:
-            page = await self._async_draw()
-            clip = await self._make_clip(page) if page else None
-        except Exception:
-            _LOGGER.exception("Could not follow %s", self._entity_id)
-            clip = None
-        finally:
-            self._busy = False
-        if clip:
-            self._clip = clip
-        else:  # Nothing plays, or there is no video, so there is no hurry.
-            self._next = self.hass.loop.time() + 5
 
     async def _async_draw(self) -> bytes | None:
         state = self.hass.states.get(self._entity_id)
@@ -233,7 +195,7 @@ class Playing:
             return None
         await self._async_take_cover(state, song)
         played = position_of(state, dt_util.utcnow())
-        if played is not None and state.state == "playing" and self._clip is not None:
+        if played is not None and state.state == "playing" and self._watched:
             played += _AHEAD_SECONDS
         return await self.hass.async_add_executor_job(self._draw, song, played)
 

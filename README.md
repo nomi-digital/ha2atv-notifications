@@ -12,7 +12,7 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 
 ## <picture><img src="docs/images/icon-updates.svg" width="34" height="24" alt="" align="top"></picture>Updates
 
-**1.4** · January 2027
+**1.4** · January 1, 2027
 
 - **Ready-made automations:** six to set up from settings. Choose your sensors and save. See [ready-made automations](docs/guide.md#ready-made-automations)
 - **Quiet hours:** notifications held overnight, then shown as one list in the morning. See [quiet hours](docs/guide.md#quiet-hours)

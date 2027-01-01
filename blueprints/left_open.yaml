@@ -71,7 +71,6 @@ variables:
   repeat: !input repeat
   only: !input only
   name: "{{ trigger.to_state.name }}"
-  sensor: "{{ trigger.entity_id }}"
   sensors: !input sensors
 
 conditions:

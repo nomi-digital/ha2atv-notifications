@@ -793,12 +793,13 @@ class AlertsSettings extends HTMLElement {
     const times = element("div", { className: "times", hidden: !settings.quiet_hours });
     for (const setting of ["quiet_from", "quiet_until"]) {
       const time = element("input", { type: "time", name: setting, value: settings[setting] });
-      let last = settings[setting];
+      let before = time.value;
+      time.addEventListener("focus", () => (before = time.value));
       // A time typed digit by digit changes several times, so it is kept once it is complete.
       time.addEventListener("blur", () => {
         if (!time.value) time.value = this.data.settings[setting];
-        // An earlier change may not be saved yet, so compare with that one.
-        else if (time.value !== last) this.#save(setting, (last = time.value));
+        // An earlier change may not be saved yet, so compare with what the field had.
+        else if (time.value !== before) this.#save(setting, time.value);
       });
       times.append(element("label", {}, this.#text(setting), time));
     }

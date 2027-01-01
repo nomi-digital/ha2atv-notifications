@@ -67,6 +67,7 @@ triggers:
       minutes: !input minutes
 
 variables:
+  ready_made: 2
   minutes: !input minutes
   repeat: !input repeat
   only: !input only
@@ -85,6 +86,8 @@ actions:
       title: "{{ name }}"
       message: "Open for {{ minutes }} min"
       urgent: true
+      live_open: "{{ trigger.entity_id }}"
+      live_closed: "Closed"
       repeat: !input repeat
       apple_tv: !input apple_tv
   - condition: template

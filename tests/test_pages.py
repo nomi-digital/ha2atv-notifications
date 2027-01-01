@@ -1,5 +1,6 @@
 """What shows when a notification is opened, and what stays in the small one."""
 
+from dataclasses import replace
 from io import BytesIO
 import unittest
 from unittest import mock
@@ -217,6 +218,17 @@ class ArtTest(unittest.TestCase):
         _, _, page = self._draw(Alert("Home", "Sam", art="a"), {"a": photo(800, 800)})
         blue = page.getpixel((288, 292))
         self.assertLess(max(abs(x - y) for x, y in zip(blue, (40, 90, 160))), 6)
+
+    def test_is_large_in_the_notification_unless_the_words_need_the_room(self):
+        for text, large in (("Nova Coast\nHarbor", True), ("Many words. " * 30, False)):
+            for look in (LOOK, render.make_look(text_size="large", note="A note")):
+                with self.subTest(text=text[:9], note=look.note):
+                    pictures = {"a": Image.new("RGB", (9, 9), "red")}
+                    look = replace(look, pictures=pictures)
+                    image, *_ = render._draw_one(Alert(text, "Sam", art="a"), look, 0)
+                    red = image.getcolors(1 << 24)
+                    red = sum(count for count, color in red if color == (255, 0, 0))
+                    self.assertEqual(red > 300 * 300, large)
 
     def test_stays_above_the_words_of_apple_tv(self):
         for shape in ((800, 800), (400, 800), (1600, 1000), (3000, 500)):

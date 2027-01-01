@@ -62,7 +62,7 @@ class DrawTest(unittest.TestCase):
 
 class PlayingTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.state = player()
+        self.state = self._at(0)
         self.made = []
         self.tasks = []
 
@@ -79,7 +79,7 @@ class PlayingTest(unittest.IsolatedAsyncioTestCase):
         )
         self.hass = hass
         self.follow = playing.Playing(
-            hass, "media_player.kitchen", LOOK, _make, lambda c: self.tasks.append(c)
+            hass, LOOK, _make, self.tasks.append, "media_player.kitchen"
         )
         self.time = 100.0
         hass.loop = SimpleNamespace(time=lambda: self.time)
@@ -91,6 +91,9 @@ class PlayingTest(unittest.IsolatedAsyncioTestCase):
         self.cover = patch.start()
         self.addCleanup(patch.stop)
 
+    def _at(self, position, title="Tidal Lights"):
+        return player("paused", media_title=title, media_position=position)
+
     async def _second(self):
         clip = self.follow.clip()
         while self.tasks:
@@ -99,13 +102,20 @@ class PlayingTest(unittest.IsolatedAsyncioTestCase):
         return clip
 
     async def test_follows_second_by_second(self):
-        self.assertEqual(
-            [await self._second() for _ in range(3)], [None, b"video 1", b"video 2"]
-        )
+        clips = []
+        for position in range(3):
+            self.state = self._at(position)
+            clips.append(await self._second())
+        self.assertEqual(clips, [None, b"video 1", b"video 2"])
         self.assertEqual(self.cover.await_count, 1)
-        self.state = player(media_title="Next")
+        self.state = self._at(3, "Next")
         await self._second()
         self.assertEqual(self.cover.await_count, 2)
+
+    async def test_a_pause_needs_no_new_video(self):
+        for _ in range(4):
+            await self._second()
+        self.assertEqual(len(self.made), 1)
 
     async def test_two_viewers_share_a_second(self):
         self.follow.clip()
@@ -117,7 +127,7 @@ class PlayingTest(unittest.IsolatedAsyncioTestCase):
         await self._second()
         self.state = player("off")
         self.assertEqual([await self._second() for _ in range(3)], [b"video 1"] * 3)
-        self.state = player()
+        self.state = self._at(9)
         self.time += 5
         await self._second()
         self.assertEqual(await self._second(), b"video 2")

@@ -167,9 +167,9 @@ def with_new_values(
 def new_value(text: str, state: State) -> str:
     """Return a value such as "80%" with the number of a sensor, written the same way."""
     number = _value(state.state)
-    found = _NUMBER.search(text)
+    found = _NUMBER.match(text)
     if number is None or not found or len(found[2] or "") > 2:
-        return text  # 1,234 could be a thousand or not.
+        return text  # $4 was worked out, and 1,234 could be a thousand or not.
     unit = str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) or "")
     shown = text[found.end() :].strip()
     if shown and shown != unit:
@@ -178,4 +178,4 @@ def new_value(text: str, state: State) -> str:
         number /= 1000
     new = f"{number:.{len(found[2] or '')}f}"
     new = new.replace(".", found[1] or ".")
-    return f"{text[: found.start()]}{new}{text[found.end() :]}"
+    return f"{new}{text[found.end() :]}"

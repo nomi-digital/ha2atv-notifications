@@ -97,6 +97,7 @@ triggers:
       minutes: 1
 
 variables:
+  ready_made: 2
   battery: !input battery
   range: !input range
   energy: !input energy
@@ -121,6 +122,9 @@ actions:
       icon: mdi:ev-station
       color: green
       apple_tv: !input apple_tv
+      live: >-
+        {% set sensors = {'Battery': battery} %}
+        {{ dict(sensors, **{'Range': range}) if range else sensors }}
       details: >-
         {% set lines = [] %}
         {% if has_value(battery) %}

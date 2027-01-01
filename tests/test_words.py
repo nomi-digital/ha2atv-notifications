@@ -41,6 +41,7 @@ class WordsTest(unittest.TestCase):
         names = set(re.findall(r"^  ([a-z_]+): ", ready, re.MULTILINE))
         self.assertEqual(names, set(ready_made.NAMES))
         used |= names | {f"{name}_note" for name in names}
+        used |= {f"{name}_new" for name in ready_made._NEWEST}
         used |= {"quiet_from", "quiet_until", "quiet_after", "quiet_after_note"}
         english = json.loads((Path(PACKAGE) / "translations" / "en.json").read_text())
         self.assertEqual(used, set(english["config_panel"]))

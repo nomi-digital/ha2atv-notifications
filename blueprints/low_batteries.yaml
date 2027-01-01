@@ -60,6 +60,7 @@ triggers:
     at: !input at
 
 variables:
+  ready_made: 2
   level: !input level
   leave_out: !input leave_out
   only: !input only
@@ -73,7 +74,7 @@ variables:
       {% set name = one.name | regex_replace('(?i)[ -]*(battery( level)?)$', '') %}
       {# "Outside temperature: 12%" would read as a measurement. #}
       {% set name = one.name if name | regex_search('(?i)(temperature|humidity|moisture|pressure|air quality|brightness|illuminance|light level|co2)$') else name %}
-      {% set found.rows = found.rows + [[one.state | float | round | int, name or one.name]] %}
+      {% set found.rows = found.rows + [[one.state | float | round | int, name or one.name, one.entity_id]] %}
     {% endfor %}
     {{ found.rows | sort }}
 
@@ -93,9 +94,15 @@ actions:
       icon: mdi:battery-alert
       color: orange
       apple_tv: !input apple_tv
+      live: >-
+        {% set sensors = namespace(all={}) %}
+        {% for percent, name, sensor in low %}
+          {% set sensors.all = dict(sensors.all, **{name: sensor}) %}
+        {% endfor %}
+        {{ sensors.all }}
       details: >-
         {% set lines = namespace(all=[]) %}
-        {% for percent, name in low %}
+        {% for percent, name, sensor in low %}
           {% set lines.all = lines.all + [name ~ ': ' ~ percent ~ '%'] %}
         {% endfor %}
         {{ lines.all | join('\n') }}

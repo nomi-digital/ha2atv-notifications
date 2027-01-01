@@ -8,7 +8,7 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 
 [Setup with pictures](https://ha2atv.info/notifications/) · [Guide](docs/guide.md) · [MIT License](LICENSE)
 
-![Apple TV 4K and its remote with two TV screens. In front, a Car charged notification over a paused movie opens to full screen: battery at 80%, range, energy added, cost, charging time and finish time. Behind, the tvOS Home Screen with a laundry notification.](docs/images/tv-details.webp)
+![Apple TV 4K and its remote with two TV screens. In front, three notifications over a paused movie open to full screen: Car charged with the battery in a ring, Washer with a graph of the power used, and Electricity with the cost in large numbers. Behind, the tvOS Home Screen with a trash collection notification.](docs/images/tv-details.webp)
 
 ## <picture><img src="docs/images/icon-updates.svg" width="34" height="24" alt="" align="top"></picture>Updates
 

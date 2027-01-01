@@ -95,10 +95,6 @@ Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2A
   <img src="docs/images/ready-made-light.png" width="420" alt="Ready-made automations on the settings page, each with a Set up button: Appliance finished, Low batteries, Car charged, Left open, Camera picture and Reminder">
 </picture>
 
-**Appliance finished** opens to a graph of the wash, with its time, energy and cost:
-
-<img src="docs/images/details-graph.webp" width="720" alt="A Washer finished notification opened full screen on Apple TV: a graph of the power used, beside the time, energy and cost">
-
 See [what each one needs](docs/guide.md#ready-made-automations).
 
 ## <picture><img src="docs/images/icon-automation.svg" width="34" height="24" alt="" align="top"></picture>Write your own automation
@@ -121,6 +117,16 @@ Only `message` is required. Add `details` for values or longer text, `graph` for
 <img src="docs/images/details-car.webp" width="720" alt="A Car charged notification over a paused movie. It opens full screen to show the battery at 80% in a ring, beside range, energy added, cost, charging time and finish time">
 
 For homes with more than one Apple TV, `apple_tv` sends to [one TV](docs/guide.md#choose-the-apple-tv). See [every field](docs/guide.md#notifications-from-automations), [categories](docs/guide.md#categories) and [settings](docs/guide.md#settings).
+
+### New full-screen views in 1.4
+
+| Graph with values | Graph |
+| --- | --- |
+| <img src="docs/images/details-graph.webp" width="400" alt="Washer finished, opened full screen on Apple TV: a graph of the power used, beside the time, energy and cost"> | <img src="docs/images/details-freezer.webp" width="400" alt="Freezer, opened full screen on Apple TV: a graph of its temperature over six hours, rising to 12 °F"> |
+| **Three values** | **Quiet hours list** |
+| <img src="docs/images/details-three.webp" width="400" alt="Electricity, opened full screen on Apple TV: the cost in large numbers, beside the energy from the grid and from solar"> | <img src="docs/images/quiet-hours-list.webp" width="400" alt="Five notifications from the night in one list, opened full screen on Apple TV: dryer, dishwasher, car, batteries and trash"> |
+
+Automations to copy: [graphs](docs/guide.md#graphs), [three values and more](docs/guide.md#layouts)
 
 ## <picture><img src="docs/images/icon-dashboard.svg" width="34" height="24" alt="" align="top"></picture>Your dashboards on Apple TV
 

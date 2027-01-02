@@ -3,6 +3,7 @@
   "name": "HA2ATV Notifications",
   "after_dependencies": [
     "automation",
+    "blueprint",
     "camera",
     "image",
     "media_player",

@@ -591,9 +591,9 @@ class AlertScreen:
 
         `picture` is an entity whose picture shows in place of the icon.
         """
-        # A song is only news while it plays, so it leaves no copy and never waits.
-        player = self._player(alert, picture)
-        if keep_copy and not player and self.entry.options.get(CONF_KEEP_COPY, True):
+        # A song is only news while it plays, so it leaves no copy and is not held.
+        song = self._is_song(alert, picture)
+        if keep_copy and not song and self.entry.options.get(CONF_KEEP_COPY, True):
             text = "\n\n".join(part for part in (alert.message, alert.details) if part)
             async_keep_copy(self.hass, text, alert.title or self.words["new"])
         source = None
@@ -618,10 +618,10 @@ class AlertScreen:
         )
         chosen = [self.tvs[tv] for tv in dict.fromkeys(tvs)] or [self.main]
         if hold and not alert.urgent and self._quiet_now():
-            if self._list_after and not player:
+            if self._list_after and not song:
                 self._hold(self._with_art(alert, picture), chosen)
             return
-        alert = replace(self._with_art(alert, picture), player=player)
+        alert = self._with_art(alert, picture)
         if camera and self._details() != DETAILS_OFF:
             alert = replace(alert, picture=self._take_picture(camera))
         if alert.repeat:
@@ -787,6 +787,17 @@ class AlertScreen:
             )
 
     @callback
+    def _is_song(self, alert: Alert, entity_id: str | None) -> bool:
+        """Return whether an alert only tells what a music player plays."""
+        if not (entity_id and entity_id.startswith("media_player.") and alert.title):
+            return False
+        if alert.details or alert.graph or alert.urgent:
+            return False
+        state = self.hass.states.get(entity_id)
+        song = state and state.attributes.get("media_title")
+        return bool(song) and str(song).strip().casefold() == alert.title.strip().casefold()
+
+    @callback
     def _with_art(self, alert: Alert, entity_id: str | None) -> Alert:
         """Return the alert with the picture of an entity, which is on its way."""
         if not entity_id:
@@ -796,17 +807,13 @@ class AlertScreen:
         self._taking_art[key] = self.entry.async_create_background_task(
             self.hass, self._async_take_art(key, entity_id), f"{DOMAIN} picture"
         )
-        return replace(alert, art=key)
-
-    @callback
-    def _player(self, alert: Alert, entity_id: str | None) -> str | None:
-        """Return the music player that an alert is about, if it names the song."""
-        if not entity_id or not entity_id.startswith("media_player."):
-            return None
+        # Other messages keep their own words when they are opened.
         state = self.hass.states.get(entity_id)
         song = state and state.attributes.get("media_title")
         words = f"{alert.title}\n{alert.message}".casefold()
-        return entity_id if song and str(song).casefold() in words else None
+        follows = entity_id.startswith("media_player.") and song
+        player = entity_id if follows and str(song).casefold() in words else None
+        return replace(alert, art=key, player=player)
 
     async def _async_take_art(self, key: str, entity_id: str) -> bytes | None:
         try:

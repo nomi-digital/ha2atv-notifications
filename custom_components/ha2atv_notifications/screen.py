@@ -587,10 +587,13 @@ class AlertScreen:
         own, an alert has the one its automation has in Home Assistant.
 
         In quiet hours, one that is not urgent waits until they are over, if `hold`.
+        A song does not show at all then.
 
         `picture` is an entity whose picture shows in place of the icon.
         """
-        if keep_copy and self.entry.options.get(CONF_KEEP_COPY, True):
+        # A song is only news while it plays, so it leaves no copy and never waits.
+        player = self._player(alert, picture)
+        if keep_copy and not player and self.entry.options.get(CONF_KEEP_COPY, True):
             text = "\n\n".join(part for part in (alert.message, alert.details) if part)
             async_keep_copy(self.hass, text, alert.title or self.words["new"])
         source = None
@@ -615,10 +618,10 @@ class AlertScreen:
         )
         chosen = [self.tvs[tv] for tv in dict.fromkeys(tvs)] or [self.main]
         if hold and not alert.urgent and self._quiet_now():
-            if self._list_after:
+            if self._list_after and not player:
                 self._hold(self._with_art(alert, picture), chosen)
             return
-        alert = self._with_art(alert, picture)
+        alert = replace(self._with_art(alert, picture), player=player)
         if camera and self._details() != DETAILS_OFF:
             alert = replace(alert, picture=self._take_picture(camera))
         if alert.repeat:
@@ -793,13 +796,17 @@ class AlertScreen:
         self._taking_art[key] = self.entry.async_create_background_task(
             self.hass, self._async_take_art(key, entity_id), f"{DOMAIN} picture"
         )
-        # Other messages keep their own words when they are opened.
+        return replace(alert, art=key)
+
+    @callback
+    def _player(self, alert: Alert, entity_id: str | None) -> str | None:
+        """Return the music player that an alert is about, if it names the song."""
+        if not entity_id or not entity_id.startswith("media_player."):
+            return None
         state = self.hass.states.get(entity_id)
         song = state and state.attributes.get("media_title")
         words = f"{alert.title}\n{alert.message}".casefold()
-        follows = entity_id.startswith("media_player.") and song
-        player = entity_id if follows and str(song).casefold() in words else None
-        return replace(alert, art=key, player=player)
+        return entity_id if song and str(song).casefold() in words else None
 
     async def _async_take_art(self, key: str, entity_id: str) -> bytes | None:
         try:

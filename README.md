@@ -12,7 +12,7 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 
 ## <picture><img src="docs/images/icon-updates.svg" width="34" height="24" alt="" align="top"></picture>Updates
 
-**1.5** · January 2027
+**1.5** · January 2, 2027
 
 - **Now playing:** song title, artist and album art, with live progress in full screen. See [ready-made automations](docs/guide.md#ready-made-automations)
 - **Live full screen:** graphs, battery levels, range and minutes open, updated while you watch. See [live updates](docs/guide.md#live-updates)

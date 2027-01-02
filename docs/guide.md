@@ -4,6 +4,8 @@ Every setting, field and limit. To install, start with the [setup steps](../READ
 
 - [Ready-made automations](#ready-made-automations)
 - [Notifications from automations](#notifications-from-automations)
+- [Pictures and emoji](#pictures-and-emoji)
+- [Live updates](#live-updates)
 - [Choose the Apple TV](#choose-the-apple-tv)
 - [Home Assistant notifications](#home-assistant-notifications)
 - [Categories](#categories)
@@ -19,7 +21,7 @@ Every setting, field and limit. To install, start with the [setup steps](../READ
 
 ## Ready-made automations
 
-Six automations to set up without YAML. New in version 1.4.
+Seven automations to set up without YAML.
 
 1. Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2ATV Notifications settings**.
 2. Under **Ready-made automations**, select **Set up** beside the one you want.
@@ -27,23 +29,27 @@ Six automations to set up without YAML. New in version 1.4.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/ready-made-dark.png">
-  <img src="images/ready-made-light.png" width="420" alt="Ready-made automations on the settings page, each with a Set up button: Appliance finished, Low batteries, Car charged, Left open, Camera picture and Reminder">
+  <img src="images/ready-made-light.png" width="420" alt="Ready-made automations on the settings page, each with a Set up button: Appliance finished, Low batteries, Car charged, Left open, Camera picture, Now playing and Reminder">
 </picture>
 
 | Automation | Needs | On Apple TV |
 | --- | --- | --- |
 | Appliance finished | A power sensor, such as a smart plug | Opens to a graph with the running time. Add an energy sensor and a price for energy and cost. |
-| Low batteries | Battery sensors, found automatically | One list a day, lowest first. No notification when all are above your level. |
-| Car charged | A charging sensor and a battery sensor | Opens to the charge level and charging time. Add sensors for range, energy and cost. |
-| Left open | Door, window or garage sensors | Urgent, after the minutes you choose. Repeats every minute for up to 30 minutes, until closed. |
+| Low batteries | Battery sensors, found automatically | One list a day, lowest first, with live levels. No notification when all are above your level. |
+| Car charged | A charging sensor and a battery sensor | Opens to the charge level and charging time. Add sensors for range, energy and cost. Battery and range update live. |
+| Left open | Door, window or garage sensors | Urgent, after the minutes you choose. Repeats every minute for up to 30 minutes, until closed. Opens to live minutes. |
 | Camera picture | A camera and its motion or person sensor | Opens to the picture |
+| Now playing | A music player, such as Spotify, Sonos or Music Assistant | The song, artist and album art. Opens to live progress. New in version 1.5. |
 | Reminder | Nothing | Your message, on the days and at the time you choose |
 
+- **Now playing:** choose **Every song** or **Only when music starts**. Movies, shows and skipped songs are left out. Speakers playing together show one notification. Songs leave no copy in Home Assistant, and do not show during quiet hours.
 - **More than one:** set up the same automation again for a dryer or a second car.
 - **One Apple TV:** choose it under **Apple TV**. Every Apple TV shows the notification if left empty.
 - **Only while you're watching:** choose your TV or amplifier under **Only while this is on**.
 - **Appliance finished too early or too late:** raise **For** if the appliance pauses during a cycle. Set **Power below** above the power it uses on standby.
 - **Change or remove:** find it with your other automations under **Settings > Automations & scenes**.
+
+<img src="images/details-playing.webp" width="720" alt="A song notification with its album art over a paused movie. It opens full screen to show the album art, song, artist, album and room, with a progress bar that moves as the song plays">
 
 To share one or read its YAML, see the [blueprints folder](../blueprints).
 
@@ -53,7 +59,7 @@ An automation can send a notification with its own title, icon and color. To mak
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/automation-action-dark.jpg">
-  <img src="images/automation-action-light.jpg" width="300" alt="The Show a notification on Apple TV action in Home Assistant's automation editor, with fields for the message, title, details, camera, graph, icon, category, Apple TV and icon color, and switches for Urgent and Repeat until dismissed">
+  <img src="images/automation-action-light.jpg" width="300" alt="The Show a notification on Apple TV action in Home Assistant's automation editor, with fields for the message, title, details, camera, picture, graph, icon, category, Apple TV and icon color, and switches for Urgent and Repeat until dismissed">
 </picture>
 
 A bedtime reminder in YAML, for an automation that starts at a set time:
@@ -72,11 +78,12 @@ data:
 | Field | Required | Use |
 | --- | --- | --- |
 | `message` | Yes | The notification's text. Long messages make the notification taller. |
-| `title` | No | Short heading beside the icon. |
+| `title` | No | Short heading beside the icon. An emoji at the start becomes the icon. |
 | `icon` | No | A Material Design icon, such as `mdi:toothbrush`. The HA2ATV icon appears if left empty. |
 | `color` | No | `blue`, `green`, `orange`, `red`, `purple` or `gray`. The icon color in the settings applies if left empty. |
 | `details` | No | Values, a list or longer text to read when the notification is opened. See [Details](#details). |
 | `camera` | No | A camera or image entity. Its picture is taken when the notification is sent. See [Details](#details). |
+| `picture` | No | A person, media player or image entity. Its picture replaces the icon. See [Pictures and emoji](#pictures-and-emoji). |
 | `graph` | No | A sensor with a number. Its history appears when the notification is opened. See [Graphs](#graphs). |
 | `graph_length` | No | How far back the graph goes, such as `"01:30:00"`. From 1 minute to 24 hours, and 24 hours if left empty. |
 | `urgent` | No | `true` gives the notification a red icon and shows it before others that are waiting. The one on screen stays until it leaves. Do not rely on it for smoke, carbon monoxide, security or medical alarms. |
@@ -349,6 +356,73 @@ actions:
 
 To show details in the notification itself, or to turn them off, use **Details** in the [settings](#settings).
 
+### Pictures and emoji
+
+New in version 1.5.
+
+#### Pictures
+
+Choose a person, media player or image under **Picture**, or use `picture` in YAML. Album art and images show large, beside the message. This automation shows who arrived home:
+
+```yaml
+alias: Arrived home
+triggers:
+  - trigger: state
+    entity_id:
+      - person.sam
+      - person.alex
+    to: home
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: "{{ trigger.to_state.name }}"
+      message: Arrived home
+      picture: "{{ trigger.entity_id }}"
+```
+
+- **People:** add photos in Home Assistant under **Settings > People**.
+- **No picture available:** the notification appears with its icon.
+
+#### Emoji
+
+Start the title with an emoji, or the message if there is no title:
+
+<img src="images/emoji.png" width="720" alt="Three notifications with emoji as their icons: a cake for Sam's birthday, a wastebasket for trash collection and a seedling for the kitchen garden">
+
+```yaml
+alias: Water the herbs
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.herb_moisture
+    below: 20
+actions:
+  - action: ha2atv_notifications.send
+    data:
+      title: 🌱 Herbs
+      message: >-
+        Time to water. Soil moisture is
+        {{ states('sensor.herb_moisture', with_unit=True) }}.
+```
+
+Leave `icon` empty. A notification with an icon keeps it. Other emoji in the text are left out.
+
+### Live updates
+
+Open a notification full screen and it keeps up with Home Assistant. New in version 1.5.
+
+| Notification | Live in full screen |
+| --- | --- |
+| Now playing | Song, album art and progress |
+| Any notification with `graph` | The graph |
+| Car charged | Battery and range |
+| Low batteries | Battery levels |
+| Left open | Minutes open, then **Closed** |
+
+<img src="images/details-open.webp" width="720" alt="A Garage door notification over a paused movie. It opens full screen, where the minutes open count up, then it turns green and shows Closed">
+
+- **Set up in version 1.4:** select **Update** to make Car charged, Low batteries and Left open live. See [Update](#update).
+- **In the corner:** the notification itself stays as it was when sent.
+
 ### Repeat until dismissed
 
 Turn on **Repeat until dismissed** for a message that needs a response, such as an open freezer. To dismiss the notification on every Apple TV, open it full screen or press Back on the remote while it is on screen.
@@ -425,7 +499,7 @@ Each category has a switch in the [settings](#settings) after its first notifica
 
 ## Quiet hours
 
-Hold notifications overnight and read them together in the morning. New in version 1.4.
+Hold notifications overnight and read them together in the morning.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/quiet-hours-dark.png">
@@ -486,7 +560,8 @@ To hide HA2ATV Virtual Doorbell in the Home app, touch and hold it, then tap **R
 - **Waiting notifications.** Up to 20 can wait their turn. Any more do not appear on Apple TV. Those from automations still leave a copy in Notifications.
 - **Restarts.** Notifications still waiting when Home Assistant restarts appear once it is running again, if they are less than an hour old. Camera pictures are not kept, so those notifications appear with their text only. If Home Assistant restarts in the few minutes after an appliance stops, Appliance finished sends no notification for that cycle.
 - **Long messages** are shortened after about 200 characters. Opened full screen, about 800 characters fit. The copy in Notifications has the full text, up to 10,000 characters. Links and pictures in it show as plain text.
-- **Emoji** are left out.
+- **Emoji** show as the icon when they start the title or message. Others are left out.
+- **Full screen** is 1080p, the most HomeKit allows. If Home Assistant runs on a slower computer that cannot keep up, it changes to 720p until the next restart.
 - **Alphabets.** Latin, Greek and Cyrillic.
 - **Languages.** The settings page and the test notification are in English, Dutch, French, German and Spanish.
 - HomePods set to announce doorbells may chime. Change a HomePod's doorbell setting in the Home app.
@@ -581,7 +656,16 @@ Report a problem under [Issues](https://github.com/nomi-digital/ha2atv-notificat
 
 If you installed from the Marketplace or with the GitHub link, new versions appear under **Settings > Updates**. Restart Home Assistant after updating. If you copied the files yourself, replace the `ha2atv_notifications` folder with the new one and restart Home Assistant.
 
-Ready-made automations you have set up stay as they are after an update. To get the newest version of one, delete the automation. Then open **Settings > Automations & scenes > Blueprints**, delete its blueprint and select **Set up** again.
+### Ready-made automations
+
+Ready-made automations you have set up stay as they are until you update them. In the [settings](#settings), **Update available** appears under each one with a newer version, with what's new.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/ready-made-update-dark.png">
+  <img src="images/ready-made-update-light.png" width="420" alt="Car charged on the settings page, with Update available, the change, Battery and range update live in full screen, and an Update button">
+</picture>
+
+Select **Update**. Every automation you set up from it updates too, and keeps its sensors and settings. Edits you made to the ready-made version itself are replaced.
 
 ## Remove
 

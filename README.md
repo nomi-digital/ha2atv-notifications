@@ -8,9 +8,20 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 
 [Setup with pictures](https://ha2atv.info/notifications/) · [Guide](docs/guide.md) · [MIT License](LICENSE)
 
-![Apple TV 4K and its remote with two TV screens. In front, three notifications over a paused movie open to full screen: Car charged with the battery in a ring, Washer with a graph of the power used, and Electricity with the cost in large numbers. Behind, the tvOS Home Screen with a trash collection notification.](docs/images/tv-details.webp)
+![Apple TV 4K and its remote with two TV screens. In front, three notifications over a paused movie open to full screen: Car charged with the battery in a ring, a song with its album art and live progress, and Washer with a graph of the power used. Behind, the tvOS Home Screen with a trash collection notification.](docs/images/tv-details.webp)
 
 ## <picture><img src="docs/images/icon-updates.svg" width="34" height="24" alt="" align="top"></picture>Updates
+
+**1.5** · January 2027
+
+- **Now playing:** the song, artist and album art when music plays. Opens full screen with live progress. See [ready-made automations](docs/guide.md#ready-made-automations)
+- **Live full screen:** graphs, battery levels, range and minutes open, updated while you watch. See [live updates](docs/guide.md#live-updates)
+- **Pictures and emoji:** a person's photo, album art or an emoji in place of the icon. See [pictures and emoji](docs/guide.md#pictures-and-emoji)
+- **Sharper full screen:** 1080p, up from 720p
+- **Updates for ready-made automations:** one button, with what's new. Your sensors stay. See [update](docs/guide.md#update)
+
+<details>
+<summary>Earlier versions</summary>
 
 **1.4** · January 1, 2027
 
@@ -18,9 +29,6 @@ A free Home Assistant 'Virtual Doorbell' integration that brings your chosen not
 - **Quiet hours:** notifications held overnight, then shown as one list in the morning. See [quiet hours](docs/guide.md#quiet-hours)
 - **Graphs:** up to 24 hours of any sensor, full screen. See [graphs](docs/guide.md#graphs)
 - **Three values:** a layout with the first value larger
-
-<details>
-<summary>Earlier versions</summary>
 
 **1.3** · December 31, 2026
 
@@ -92,8 +100,12 @@ Go to **Settings > Devices & services > HA2ATV Notifications** and select **HA2A
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ready-made-dark.png">
-  <img src="docs/images/ready-made-light.png" width="420" alt="Ready-made automations on the settings page, each with a Set up button: Appliance finished, Low batteries, Car charged, Left open, Camera picture and Reminder">
+  <img src="docs/images/ready-made-light.png" width="420" alt="Ready-made automations on the settings page, each with a Set up button: Appliance finished, Low batteries, Car charged, Left open, Camera picture, Now playing and Reminder">
 </picture>
+
+**Now playing** opens to the album art and live progress:
+
+<img src="docs/images/details-playing.webp" width="720" alt="A song notification with its album art over a paused movie. It opens full screen to show the album art, song, artist, album and room, with a progress bar that moves as the song plays">
 
 See [what each one needs](docs/guide.md#ready-made-automations).
 
@@ -112,21 +124,23 @@ data:
   color: purple
 ```
 
-Only `message` is required. Add `details` for values or longer text, `graph` for a sensor's history, or `camera` for a camera picture. Press the TV button on the remote to [open them full screen](docs/guide.md#details).
+Only `message` is required. Add `details` for values or longer text, `graph` for a sensor's history, `camera` for a camera picture, or `picture` for a person's photo or album art. Start the title with an emoji to use it as the icon. Press the TV button on the remote to [open them full screen](docs/guide.md#details).
 
 <img src="docs/images/details-car.webp" width="720" alt="A Car charged notification over a paused movie. It opens full screen to show the battery at 80% in a ring, beside range, energy added, cost, charging time and finish time">
 
+<img src="docs/images/emoji.png" width="720" alt="Three notifications with emoji as their icons: a cake for Sam's birthday, a wastebasket for trash collection and a seedling for the kitchen garden">
+
 For homes with more than one Apple TV, `apple_tv` sends to [one TV](docs/guide.md#choose-the-apple-tv). See [every field](docs/guide.md#notifications-from-automations), [categories](docs/guide.md#categories) and [settings](docs/guide.md#settings).
 
-### New full-screen views in 1.4
+### Full-screen views
 
-| Graph with values | Graph |
+| Live minutes | Graph with values |
 | --- | --- |
-| <img src="docs/images/details-graph.webp" width="400" alt="Washer finished, opened full screen on Apple TV: a graph of the power used, beside the time, energy and cost"> | <img src="docs/images/details-freezer.webp" width="400" alt="Freezer, opened full screen on Apple TV: a graph of its temperature over six hours, rising to 12 °F"> |
+| <img src="docs/images/details-open.webp" width="400" alt="Garage door, opened full screen on Apple TV: the minutes open count up, then it turns green and shows Closed"> | <img src="docs/images/details-graph.webp" width="400" alt="Washer finished, opened full screen on Apple TV: a graph of the power used, beside the time, energy and cost"> |
 | **Three values** | **Quiet hours list** |
 | <img src="docs/images/details-three.webp" width="400" alt="Electricity, opened full screen on Apple TV: the cost in large numbers, beside the energy from the grid and from solar"> | <img src="docs/images/quiet-hours-list.webp" width="400" alt="Five notifications from the night in one list, opened full screen on Apple TV: dryer, dishwasher, car, batteries and trash"> |
 
-Automations to copy: [graphs](docs/guide.md#graphs), [three values and more](docs/guide.md#layouts)
+Automations to copy: [pictures and emoji](docs/guide.md#pictures-and-emoji), [graphs](docs/guide.md#graphs), [three values and more](docs/guide.md#layouts)
 
 ## <picture><img src="docs/images/icon-dashboard.svg" width="34" height="24" alt="" align="top"></picture>Your dashboards on Apple TV
 
@@ -171,6 +185,7 @@ HA2ATV Notifications is released under the [MIT License](LICENSE).
 
 - Text: [Inter](https://rsms.me/inter/), SIL Open Font License
 - Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/), Apache License 2.0
+- Emoji: [Noto Color Emoji](https://github.com/googlefonts/noto-emoji), SIL Open Font License
 
 HA2ATV Notifications is an independent project, not affiliated with or certified by Apple or the Open Home Foundation.
 
